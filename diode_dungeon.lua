@@ -7,6 +7,9 @@
 -- script:  lua
 
 --- system constants
+
+DEV = true
+
 SCRN_W_px = 240
 SCRN_H_px = 136
 
@@ -35,6 +38,9 @@ Pal = {
     DrkGray = 15
 }
 
+--- Static Data
+Tic = 0 -- global tick counter (local counters stored in states that need them)
+
 --- Basic functions
 
 ---@param text string
@@ -50,6 +56,18 @@ function CenterOff(w, off)
     return w // 2 + (off or 0)
 end
 
+--- assert an invariant
+---@param cond boolean
+---@param msg string
+function Inv(cond, msg)
+    if DEV and not cond then
+        error('Invariant failed: ' .. msg, 2)
+    end
+end
+--- Maybe: if there are any expensive invariants, make a version
+--- of Inv that takes a function and only executes it in DEV mode.
+
+--- Mouse state
 MouseLeft = false
 MouseRight = false
 MouseLeftJustPressed = false
@@ -82,6 +100,74 @@ function Text.new(text)
     self.w = PrintW(text)
     return self
 end
+
+PageMasks = {
+    Tiles = 1 << 0,
+    Sprites = 1 << 1,
+    Map = 1 << 2,
+    Sfx = 1 << 3,
+    Music = 1 << 4,
+    Palette = 1 << 5,
+    Flags = 1 << 6,
+}
+
+--- Manages the page-state for the machine. 
+--- don't call sync anymore. instead, let Pager manage it.
+--- Tic-80 only permits sync to be called once per frame. calls beyond the first
+--- are ignored. This led to some brutal audio bugs in the past.
+--- 
+--- Pump contract: while the queue is non-empty, the current state is not ticked.
+--- Therefore: states may enqueue in enter() and trust that memory is correct
+--- when ticked.
+--- 
+--- This class will queue the sync and execute it the next time it is ticked.
+--- @class Pager
+--- @field pageStates [integer, integer, integer, integer, integer, integer, integer]
+--- @field lastSync integer
+Pager = {
+    pageStates = {0, 0, 0, 0, 0, 0, 0},
+    lastSync = -1,
+    queue = {}
+}
+
+MAX_PAGER_QUEUE_SIZE = 16
+
+--- enqueue a page change to be executed when sync is available
+---@param mask integer
+---@param page integer
+---@param tocart boolean
+function Pager.sync(mask, page, tocart)
+    Inv(#Pager.queue <= MAX_PAGER_QUEUE_SIZE, "pager: queue size exceeded")
+
+    table.insert(Pager.queue, {mask = mask, page = page, tocart = tocart})
+end
+
+
+--- @return boolean # whether a page change was processed
+function Pager.tick()
+    if #Pager.queue == 0 then return false end
+    if Pager.lastSync >= Tic then return false end
+
+    local nextSync = table.remove(Pager.queue, 1)
+    local mask = nextSync.mask
+    local page = nextSync.page
+
+    for i=0, 6 do
+        if mask & (1 << i) ~= 0 then
+            Pager.pageStates[i + 1] = page
+        end
+    end
+    Pager.lastSync = Tic
+    sync(mask, page, nextSync.tocart)
+
+    return true
+end
+
+---@return boolean
+function Pager.busy()
+    return #Pager.queue > 0
+end
+
 
 ---@class AppState
 AppState = {}
@@ -192,15 +278,29 @@ function AppTransition(newState)
 end
 
 function TIC()
+    Tic = Tic + 1
     TickMouse()
+    Pager.tick()
+    -- starvation impossible because we tick first
+    -- the state runs on any frame the pager is drained
+    -- if state enqueus, it doesn't run until the pages are switched
 
-    local newState = CurrentState:tick()
-    if newState then
-        AppTransition(newState)
+
+    if not Pager.busy() then
+        local newState = CurrentState:tick()
+        if newState then
+            AppTransition(newState)
+        end
+    else
+        -- Pager is busy, skip ticking the current state
+        -- (this avoids a black flicker from cls)
+        goto continue
     end
-
+    
     cls(Pal.Black)
     CurrentState:draw()
+    
+    ::continue::
 end
 
 
