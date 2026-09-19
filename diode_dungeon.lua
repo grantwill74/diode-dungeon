@@ -6,22 +6,206 @@
 -- version: 0.1
 -- script:  lua
 
-t=0
-x=96
-y=24
+--- system constants
+SCRN_W_px = 240
+SCRN_H_px = 136
+
+TILE_W = 8
+TILE_H = 8
+SCRN_W_tl = SCRN_W_px // TILE_W
+SCRN_H_tl = SCRN_H_px // TILE_H
+
+--- default palatte
+Pal = {
+    Black = 0,
+    Maroon = 1,
+    Red = 2,
+    Orange = 3,
+    Yellow = 4,
+    Lime = 5,
+    Green = 6,
+    Teal = 7,
+    Navy = 8,
+    Blue = 9,
+    LtBlue = 10,
+    Cyan = 11,
+    White = 12,
+    LtGray = 13,
+    Gray = 14,
+    DrkGray = 15
+}
+
+--- Basic functions
+
+---@param text string
+---@return number
+function PrintW(text)
+    return print(text, SCRN_W_px, 0) --[[@as integer]]
+end
+
+---@param w number
+---@param off number|nil
+---@return number
+function CenterOff(w, off)
+    return w // 2 + (off or 0)
+end
+
+MouseLeft = false
+MouseRight = false
+MouseLeftJustPressed = false
+MouseRightJustPressed = false
+MouseLeftJustReleased = false
+MouseRightJustReleased = false
+
+---@return nil
+function TickMouse()
+    local _, _, left, _, right = mouse()
+    MouseLeftJustPressed = not MouseLeft and left
+    MouseRightJustPressed = not MouseRight and right
+    MouseLeftJustReleased = MouseLeft and not left
+    MouseRightJustReleased = MouseRight and not right
+
+    MouseLeft = left
+    MouseRight = right
+end
+
+---@class Text
+---@field text string
+---@field w integer
+Text = {}
+
+---@param text string
+---@return Text
+function Text.new(text)
+    local self = setmetatable({}, {__index = Text})
+    self.text = text
+    self.w = PrintW(text)
+    return self
+end
+
+---@class AppState
+AppState = {}
+
+---@return nil
+function AppState:enter()
+end
+
+---@return nil
+function AppState:leave()
+end
+
+---@return AppState|nil
+function AppState:tick()
+end
+
+function AppState:draw()
+end
+
+---@class State_MainMenu : AppState
+---@field titleText Text
+State_MainMenu = setmetatable({}, {__index = AppState})
+
+function State_MainMenu.new()
+    local self = setmetatable({}, {__index = State_MainMenu})
+
+    self.titleText = Text.new('Diode Dungeon!')
+
+    return self
+end
+
+function State_MainMenu:enter()
+end
+
+function State_MainMenu:leave()
+end
+
+function State_MainMenu:tick()
+    if MouseLeftJustReleased then
+        return State_InGame.new()
+    end
+end
+
+function State_MainMenu:draw()
+    local x = CenterOff(SCRN_W_px - self.titleText.w)
+    local y = SCRN_H_px * 0.25
+    print(self.titleText.text, x, y, Pal.White)
+end
+
+---@class State_InGame : AppState
+State_InGame = setmetatable({}, {__index = AppState})
+
+function State_InGame.new()
+    local self = setmetatable({}, {__index = State_InGame})
+
+    return self
+end
+
+function State_InGame:enter()
+end
+
+function State_InGame:leave()
+end
+
+function State_InGame:tick()
+    if MouseLeftJustReleased then
+        return State_GameOver.new()
+    end
+end
+
+function State_InGame:draw()
+    local text = Text.new("im in the game lol")
+    print(text.text, CenterOff(SCRN_W_px - text.w), CenterOff(SCRN_H_px), Pal.White)
+end
+
+---@class State_GameOver : AppState
+State_GameOver = setmetatable({}, {__index = AppState})
+
+function State_GameOver.new()
+    local self = setmetatable({}, {__index = State_GameOver})
+
+    return self
+end
+
+function State_GameOver:enter()
+end
+
+function State_GameOver:leave()
+end
+
+function State_GameOver:tick()
+    if MouseLeftJustReleased then
+        return State_MainMenu.new()
+    end
+end
+
+function State_GameOver:draw()
+    local text = Text.new("Game Over")
+    print(text.text, CenterOff(SCRN_W_px - text.w), CenterOff(SCRN_H_px), Pal.White)
+end
+
+CurrentState = State_MainMenu.new()
+
+function AppTransition(newState)
+    CurrentState:leave()
+    CurrentState = newState
+    CurrentState:enter()
+end
 
 function TIC()
+    TickMouse()
 
-	if btn(0) then y=y-1 end
-	if btn(1) then y=y+1 end
-	if btn(2) then x=x-1 end
-	if btn(3) then x=x+1 end
+    local newState = CurrentState:tick()
+    if newState then
+        AppTransition(newState)
+    end
 
-	cls(13)
-	spr(1+t%60//30*2,x,y,14,3,0,0,2,2)
-	print("HELLO WORLD!",84,84)
-	t=t+1
+    cls(Pal.Black)
+    CurrentState:draw()
 end
+
+
+-- UNIT TESTS
+
 
 -- <TILES>
 -- 001:eccccccccc888888caaaaaaaca888888cacccccccacc0ccccacc0ccccacc0ccc
@@ -55,7 +239,7 @@ end
 -- 016:010001000100010001000100010001000100010001000100010001000100010001000100010001000100010001000100010001000100010001000100400000000000
 -- 017:0100010001001100110011002100210031004100510061006100810091009100a100a100b100c100d100d100e100f100f100f100f100f100f100f100200000000000
 -- 018:0100010001001100110011002100210031004100510061006100810091009100a100a100b100c100d100d100e100f100f100f100f100f100f100f100410000000000
--- 019:0100010011001100110011001100210021002100310031004100410051005100510051006100610071008100810091009100a100a100b100b100b100302000000000
+-- 019:0100010011001100110011001100210021002100310031004100410051005100510051006100610071008100810091009100a100a100b100b100b100300000000000
 -- 020:020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200400000000000
 -- 021:020012001200120022002200220032003200320042004200420052005200620072007200820082009200a200b200c200d200e200e200f200f200f200400000000000
 -- 022:0200020002000200120012000200120012001200220022003200420042005200520062007200720082009200a200b200c200c200d200d200e200f200410000000000
@@ -70,11 +254,14 @@ end
 -- </SFX>
 
 -- <PATTERNS>
--- 000:e47257000000e47057000000000000000000e47057000000c00057000000c00057000000000000000000c00057000000500059000000500059000000000000000000400059000000e00057000000e00057000000900057000000000000000000e00057000000e00057000000000000000000e00057000000c00057000000c00057000000000000000000c00057000000a00057000000a00057000000c00057000000c00057000000e00057000000e00057000000000000000000900057000000
+-- 000:e472570aa100e47057000000000000000000e47057000000c00057000000c00057000000000000000000c00057000000500059000000500059000000000000000000400059000000e00057000000e00057000000900057000000000000000000e00057000000e00057000000000000000000e00057000000c00057000000c00057000000000000000000c00057000000a00057000000a00057000000c00057000000c00057000000e00057000000e00057000000000000000000900057000000
+-- 001:e336460aa100000000000000000000000000400048000000c00046000000000000000000000000000000c00046000000500048000000000000000000000000000000700048000000500048000000e00046000000900046000000c00046000000e00046000000000000000000000000000000400048000000c00046000000000000000000000000000000c00046000000a00046000000000000000000c00046000000000000000000e00046000000000000000000000000000000000000000000
+-- 002:e00033000000000000000000400035000000000000000000500035000000000000000000400035000000000000000000500035000000000000000000700035000000000000000000900035000000700035000000500035000000400035000000e00033000000000000000000400035000000000000000000500035000000000000000000400035000000000000000000700035000000000000000000500035000000000000000000e00033000000000000000000900035000000000000000000
+-- 003:4000eb0000004000eb0000004000d30000004000eb0000004000eb0000004000eb0000004000d30000004000eb0000004000eb0000004000eb0000004000d30000004000eb0000004000eb0000004000eb0000004000fd4000fd4000fd4000fd4000eb0000004000eb0000004000d30000004000eb0000004000eb0000004000eb0000004000d30000004000eb0000004000eb0000004000eb0000004000d30000004000eb0000004000eb0000004000eb0000004000d30000004000eb000000
 -- </PATTERNS>
 
 -- <TRACKS>
--- 000:1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006e0000
+-- 000:1800001803010000000000000000000000000000000000000000000000000000000000000000000000000000000000006e0000
 -- </TRACKS>
 
 -- <PALETTE>
