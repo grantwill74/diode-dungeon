@@ -136,6 +136,34 @@ end
 --- Maybe: if there are any expensive invariants, make a version
 --- of Inv that takes a function and only executes it in DEV mode.
 
+---ToString function mainly for tables
+---@param value any
+---@return string
+function ToS(value)
+    if type(value) == "table" then
+        local keys = {}
+        local values = {}
+        for k, v in pairs(value) do
+            table.insert(keys, ToS(k))
+            table.insert(values, ToS(v))
+        end
+
+        -- array table?
+        if #keys == #value then
+            return "[" .. table.concat(values, ",") .. "]"
+        end
+
+        local result = {}
+        for i=1,#keys do
+            table.insert(result, keys[i] .. "=" .. values[i])
+        end
+        return "{" .. table.concat(result, ",") .. "}"
+    else
+        return tostring(value)
+    end
+end
+
+
 --- Mouse state
 MouseLeft = false
 MouseRight = false
@@ -240,19 +268,63 @@ end
 ---@class Room
 ---@field w integer
 ---@field h integer
+---@field cells TileType[][]
+---@field touches integer[][] # touch count for overloadable diodes
 Room = {}
 
+ROOM_MAX_WIDTH = SCRN_W_tl
+ROOM_MAX_HEIGHT = SCRN_H_tl - 1
+
+---create an empty room with the given width and height
 ---@param w integer
 ---@param h integer
 ---@return Room
 function Room.new(w, h)
+    Inv(w <= ROOM_MAX_WIDTH, "room: width exceeds maximum")
+    Inv(h <= ROOM_MAX_HEIGHT, "room: height exceeds maximum")
+    Inv(w > 0, "room: width must be positive")
+    Inv(h > 0, "room: height must be positive")
+
     local self = setmetatable({}, {__index = Room})
     self.w = w
     self.h = h
+    self.cells = {}
+    self.touches = {}
+    for row=1,h do
+        self.cells[row] = {}
+        self.touches[row] = {}
+        for col=1,w do
+            self.cells[row][col] = 0
+            self.touches[row][col] = 0
+        end
+    end
     return self
 end
 
-
+---load a room from the map from the given coordinates and dimensions.
+---Uses tile flags to determine the identity of tiles
+---@param x integer
+---@param y integer
+---@param w integer
+---@param h integer
+function Room.fromMap(x, y, w, h)
+    local room = Room.new(w, h)
+    for row=1,h do
+        for col=1,w do
+            local sprId = mget(x + col - 1, y + row - 1)
+            local tileType = 0
+            tileType = tileType | (fget(sprId, 0) and 1 or 0)
+            tileType = tileType | ((fget(sprId, 1) and 1 or 0) << 1)
+            tileType = tileType | ((fget(sprId, 2) and 1 or 0) << 2)
+            tileType = tileType | ((fget(sprId, 3) and 1 or 0) << 3)
+            Inv(TileMeta[tileType] ~= nil, 'room: unknown tile type')
+            Inv(tileType ~= 0 or sprId == 0, 'room: only spr #0 is allowed to be empty.')
+            room.cells[row][col] = tileType
+            room.touches[row][col] = 0
+        end
+    end
+    return room
+end
 
 ---@class AppState
 AppState = {}
@@ -303,10 +375,14 @@ function State_MainMenu:draw()
 end
 
 ---@class State_InGame : AppState
+---@field room Room
 State_InGame = setmetatable({}, {__index = AppState})
 
 function State_InGame.new()
     local self = setmetatable({}, {__index = State_InGame})
+
+    -- for now: hardcoded
+    self.room = Room.fromMap(15, 2, 13, 11)
 
     return self
 end
