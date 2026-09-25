@@ -340,7 +340,6 @@ function Room.fromMap(x, y, w, h)
             tileType = tileType | ((fget(sprId, 1) and 1 or 0) << 1)
             tileType = tileType | ((fget(sprId, 2) and 1 or 0) << 2)
             tileType = tileType | ((fget(sprId, 3) and 1 or 0) << 3)
-            tileType = tileType | ((fget(sprId, 4) and 1 or 0) << 4)
             Inv(TileMeta[tileType] ~= nil, 'room: unknown tile type')
             Inv(tileType ~= 0 or sprId == 0,
                 'room: only spr #0 is allowed to be empty. Got: ' .. ToS(sprId))
@@ -415,6 +414,8 @@ end
 ---@field room Room
 State_InGame = setmetatable({}, {__index = AppState})
 
+STATUS_H = TILE_H
+
 function State_InGame.new()
     local self = setmetatable({}, {__index = State_InGame})
 
@@ -440,7 +441,11 @@ end
 
 function State_InGame:draw()
     local tlx, tly = ScreenCoords(1, 0)
-    map(tlx, tly, SCRN_W_tl, SCRN_H_tl, 0, 0)
+    local roomPixW = self.room.w * TILE_W
+    local roomPixH = self.room.h * TILE_H
+    local sx = (SCRN_W_px - roomPixW) / 2
+    local sy = (SCRN_H_px - roomPixH - STATUS_H) / 2
+    map(tlx, tly, self.room.w, self.room.h, sx, sy)
 end
 
 ---@class State_GameOver : AppState
