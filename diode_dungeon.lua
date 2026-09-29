@@ -379,12 +379,14 @@ end
 ---@field offx number # relative to center
 ---@field offy number # relative to bottom-most tile center
 ---@field chroma number|nil
+---@field flipX boolean|nil
 
 ---@class AnimDelta
 ---@field sprId integer|nil
 ---@field offx number|nil
 ---@field offy number|nil
 ---@field chroma number|nil
+---@field flipX boolean|nil
 
 ---@class AnimFrameDelta # changes to apply in current frame. Cannot remove fields.
 ---@field dur integer|nil # in ticks
@@ -500,9 +502,127 @@ Anims = {
         {
             {},
             {
+                set = {
+                    head = {sprId = 385},
+                    body = {sprId = 401, offy = 9},
+                    ears = {sprId = 369},
+                }
+            },
+            {
+                set = {
+                    head = {sprId = 384},
+                    body = {sprId = 400, offy = 8},
+                    ears = {sprId = 368},
+                }
+            },
+            {
+                set = {
+                    head = {sprId = 385},
+                    body = {sprId = 401, offy = 9, flipX = true},
+                    ears = {sprId = 369},
+                }
             }
         },
-        15
+        10
+    ),
+    walkE = Anim.new(
+        "walkE",
+        {
+            head = {
+                sprId = 386,
+                offx = 0,
+                offy = 16,
+                chroma = 0
+            },
+            body = {
+                sprId = 402,
+                offx = 0,
+                offy = 8,
+                chroma = 0
+            },
+            ears = {
+                sprId = 370,
+                offx = 0,
+                offy = 23,
+                chroma = 0
+            }
+        },
+        {
+            {},
+            {
+                set = {
+                    head = {sprId = 387},
+                    body = {sprId = 403, offy = 9},
+                    ears = {sprId = 371},
+                }
+            },
+            {
+                set = {
+                    head = {sprId = 386},
+                    body = {sprId = 402, offy = 8},
+                    ears = {sprId = 370},
+                }
+            },
+            {
+                set = {
+                    head = {sprId = 387},
+                    body = {sprId = 404, offy = 9},
+                    ears = {sprId = 371},
+                }
+            }
+        },
+        10
+    ),
+    walkW = Anim.new(
+        "walkW",
+        {
+            head = {
+                sprId = 386,
+                offx = 0,
+                offy = 16,
+                chroma = 0,
+                flipX = true
+            },
+            body = {
+                sprId = 402,
+                offx = 0,
+                offy = 8,
+                chroma = 0,
+                flipX = true
+            },
+            ears = {
+                sprId = 370,
+                offx = 0,
+                offy = 23,
+                chroma = 0,
+                flipX = true
+            }
+        },
+        {
+            {},
+            {
+                set = {
+                    head = {sprId = 387},
+                    body = {sprId = 403, offy = 9},
+                    ears = {sprId = 371},
+                }
+            },
+            {
+                set = {
+                    head = {sprId = 386},
+                    body = {sprId = 402, offy = 8},
+                    ears = {sprId = 370},
+                }
+            },
+            {
+                set = {
+                    head = {sprId = 387},
+                    body = {sprId = 404, offy = 9},
+                    ears = {sprId = 371},
+                }
+            }
+        },
+        10
     )
 }
 
@@ -575,7 +695,8 @@ function Entity:draw(sx, sy)
             base.sprId,
             entX + base.offx,
             entY - base.offy,
-            base.chroma
+            base.chroma,
+            1, base.flipX and 1 or 0
         )
     end
 end
@@ -643,7 +764,7 @@ function State_InGame.new()
     local tlx, tly = ScreenCoords(1, 0)
     self.room:render(tlx, tly)
     self.friend = Entity.new(1, 5, 1)
-    self.friend:playAnim(Anims.walkS)
+    self.friend:playAnim(Anims.walkW)
 
     return self
 end
@@ -837,21 +958,24 @@ end
 -- 118:0000000000000000000000000000000000000000000000000f0000f00e0000e0
 -- 128:00000000ddddddddeeeeeeeeecccccceec9cc9ceec9cc9ceecccccceeeeeeeee
 -- 129:ddddddddeeeeeeeeecccccceec9cc9ceec9cc9ceecccccceeeeeeeee00000000
--- 130:000000000000dddd0ddddeeeeeeeeeeeeeeeeeeeeeeeeeee0eeeeeee00000eee
--- 131:0000dddd0ddddeeeeeeeeeeeeeeeeeeeeeeeeeee0eeeeeee00000eee00000000
+-- 130:000000000000dddd0ddddeeeeeeeeeeeeeeeeeeeeeeeeeee0eeeeeee000ddeee
+-- 131:0000dddd0ddddeeeeeeeeeeeeeeeeeeeeeeeeeee0eeeeeee000ddeee00000000
 -- 133:00000000ddddddddeeeeeeeeeeeeeeeeeeddddeeeeeeeeeeffeeeeff00ffff00
 -- 134:ddddddddeeeeeeeeeeeeeeeeeeddddeeeeeeeeeeffeeeeff00ffff0000000000
--- 144:0eeaaee0e0eaae0eefeddefefde00edf0ee00ee00ee00ee00ff00ff00ff00ff0
--- 145:0eeaaee00feaae0e0feddf0e0eeeefe00fe00ee00ff00ff000000ff000000000
+-- 144:0deaaed0edeaaedeefeddefefde00edf0ee00ee00ee00ee00ff00ff00ff00ff0
+-- 145:0eeaaed00feaaede0feddf0e0eeeefe00fe00ee00ff00ff000000ff000000000
 -- 146:00edde0000effe0000efff00000ff000000ee000000eef00000fff0000000000
--- 147:000eeeef0feddeffffedde0f0ff0d00000efee0f0fe00eef0f0000ff00000000
--- 148:00eedef000eed0ffffedd0ffff0ef0000eee0ee00fe000ff00ff000000000000
--- 149:0ee88ee0e0e88e0eefeddefeff0ee0ff0eeeeee00fe00ef00ff00ff000000000
--- 150:0ee88ee00fe88e0e0fedde0e00eee0fe0ee00ef00fe000000ff0000000000000
+-- 147:00deedef0feddeffffedde0f0ff0d00000efee0f0fe00eef0f0000ff00000000
+-- 148:00eeddf000eed0ffffedd0ffff0ef0000eee0ee00fe000ff00ff000000000000
+-- 149:0ed88de0e0d88d0eefeddefeff0ee0ff0eeeeee00fe00ef00ff00ff000000000
+-- 150:0ed88de00fe88d0e0fedde0e00eee0fe0ee00ef00fe000000ff0000000000000
 -- 160:00000000ddddddddeeeeeeeeecccccceefccccfeecfccfceefccccfeeeeeeeee
 -- 161:00000000ddddddddeeeeeeedccccccedc9cc9cedc9cc9cedccccccedeeeeeeed
--- 177:000000000eeaaee0e0eaae0eefeddefefde00edf0ee00ee00ff00ff00ff00ff0
--- 181:000000000ee88ee0e0e88e0eefeddefeff0ee0ff0fe00ef00ff00ff000000000
+-- 162:000000000ddddddddeeeeeddeccccedde9c9cedde9c9ceddeccccedd0eeeeedd
+-- 163:0000000000000ddd0dddddddeedddddeeeeeeeeeeeeeeeee0eeeeeee0000eee0
+-- 164:0000000000000ddd0dddddddeedddddceeeeddcceeeedd9c0eeeee9c0000eec0
+-- 177:000000000edaade0e0eaae0eefeddefefde00edf0ee00ee00ff00ff00ff00ff0
+-- 181:000000000ed88de0e0e88e0eefeddefeff0ee0ff0fe00ef00ff00ff000000000
 -- </SPRITES>
 
 -- <MAP>
