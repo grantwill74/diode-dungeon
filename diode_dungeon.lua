@@ -623,6 +623,54 @@ Anims = {
             }
         },
         10
+    ),
+    walkN = Anim.new(
+        "walkN",
+        {
+            head = {
+                sprId = 389,
+                offx = 0,
+                offy = 16,
+                chroma = 0,
+            },
+            body = {
+                sprId = 405,
+                offx = 0,
+                offy = 8,
+                chroma = 0,
+            },
+            ears = {
+                sprId = 373,
+                offx = 0,
+                offy = 23,
+                chroma = 0,
+            }
+        },
+        {
+            {},
+            {
+                set = {
+                    head = {sprId = 390},
+                    body = {sprId = 406, offy = 9},
+                    ears = {sprId = 374, offy = 24}
+                }
+            },
+            {
+                set = {
+                    head = {sprId = 389},
+                    body = {sprId = 405, offy = 8},
+                    ears = {sprId = 373, offy = 23},
+                }
+            },
+            {
+                set = {
+                    head = {sprId = 390},
+                    body = {sprId = 406, offy = 9, flipX = true},
+                    ears = {sprId = 374, offy = 24}
+                }
+            }
+        },
+        10
     )
 }
 
@@ -764,7 +812,7 @@ function State_InGame.new()
     local tlx, tly = ScreenCoords(1, 0)
     self.room:render(tlx, tly)
     self.friend = Entity.new(1, 5, 1)
-    self.friend:playAnim(Anims.walkW)
+    self.friend:playAnim(Anims.walkN)
 
     return self
 end
