@@ -703,9 +703,57 @@ function AnimState:currentFrameData()
     return self.anim.frames[self.curFrame]
 end
 
+---@class Slide
+---@field sourceCol integer
+---@field sourceRow integer
+---@field destCol integer
+---@field destRow integer
+---@field t integer
+---@field dur integer
+Slide = {}
+
+---@param sourceCol integer
+---@param sourceRow integer
+---@param destCol integer
+---@param destRow integer
+---@param dur integer
+---@return Slide
+function Slide.new(sourceCol, sourceRow, destCol, destRow, dur)
+    local self = setmetatable({}, {__index = Slide})
+    self.sourceCol = sourceCol
+    self.sourceRow = sourceRow
+    self.destCol = destCol
+    self.destRow = destRow
+    self.t = 0
+    self.dur = dur
+    return self
+end
+
+---@return boolean
+function Slide:finished()
+    return self.t >= self.dur
+end
+
+function Slide:tick()
+    if not self:finished() then
+        self.t = self.t + 1
+    end
+
+    return self:pos()
+end
+
+---@return number, number
+function Slide:pos()
+    Inv(self.t >= 0 and self.t <= self.dur, "slide: t out of bounds")
+    local t = self.t / self.dur
+    local col = self.sourceCol + (self.destCol - self.sourceCol) * t
+    local row = self.sourceRow + (self.destRow - self.sourceRow) * t
+    return col, row
+end
+
 ---@class Entity
----@field col number
----@field row number
+---@field col number # integer part is tile index, mantissa is animation slide
+---@field row number # integer part is tile index, mantissa is animation slide
 ---@field w number # in tiles
 ---@field anim AnimState|nil
 Entity = {}
@@ -730,6 +778,8 @@ end
 function Entity:tick()
     if self.anim then self.anim:tick() end
 end
+
+
 
 ---@param sx number
 ---@param sy number
