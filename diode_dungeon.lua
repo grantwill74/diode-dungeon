@@ -734,16 +734,16 @@ function Slide:finished()
     return self.t >= self.dur
 end
 
+---@return nil
 function Slide:tick()
     if not self:finished() then
         self.t = self.t + 1
     end
-
-    return self:pos()
 end
 
 ---@return number, number
 function Slide:pos()
+    Inv(self.dur > 0, "slide: zero duration is not allowed")
     Inv(self.t >= 0 and self.t <= self.dur, "slide: t out of bounds")
     local t = self.t / self.dur
     local col = self.sourceCol + (self.destCol - self.sourceCol) * t
@@ -752,14 +752,15 @@ function Slide:pos()
 end
 
 ---@class Entity
----@field col number # integer part is tile index, mantissa is animation slide
----@field row number # integer part is tile index, mantissa is animation slide
+---@field col integer
+---@field row integer
 ---@field w number # in tiles
 ---@field anim AnimState|nil
+---@field slide Slide|nil
 Entity = {}
 
----@param col number
----@param row number
+---@param col integer
+---@param row integer
 ---@param width number
 ---@return Entity
 function Entity.new(col, row, width)
@@ -777,6 +778,14 @@ end
 
 function Entity:tick()
     if self.anim then self.anim:tick() end
+    if self.slide then
+        self.slide:tick()
+        if self.slide:finished() then
+            self.col = self.slide.destCol
+            self.row = self.slide.destRow
+            self.slide = nil
+        end
+    end
 end
 
 
@@ -786,8 +795,17 @@ end
 function Entity:draw(sx, sy)
     if not self.anim then return end
     local frameData = self.anim:currentFrameData()
-    local entX = sx + self.col * TILE_W + (1 - self.w) * TILE_W / 2
-    local entY = sy + (self.row + 1) * TILE_H - self.w * TILE_H / 2
+    local entX = sx + (1 - self.w) * TILE_W / 2
+    local entY = sy - self.w * TILE_H / 2
+
+    if self.slide then
+        local slideX, slideY = self.slide:pos()
+        entX = entX + slideX
+        entY = entY + slideY
+    else
+        entX = entX + self.col * TILE_W
+        entY = entY + self.row * TILE_H
+    end
     for _, base in pairs(frameData.bases) do
         spr(
             base.sprId,
@@ -862,7 +880,7 @@ function State_InGame.new()
     local tlx, tly = ScreenCoords(1, 0)
     self.room:render(tlx, tly)
     self.friend = Entity.new(1, 5, 1)
-    self.friend:playAnim(Anims.walkN)
+    -- self.friend:playAnim(Anims.walkN)
 
     return self
 end
@@ -877,6 +895,7 @@ function State_InGame:tick()
     if MouseLeftJustReleased then
         return State_GameOver.new()
     end
+
 
     self.friend:tick()
 end
