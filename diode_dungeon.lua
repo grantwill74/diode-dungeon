@@ -788,24 +788,35 @@ function Entity:tick()
     end
 end
 
+---@param destCol integer
+---@param destRow integer
+---@param dur integer
+---@return nil
+function Entity:startSlide(destCol, destRow, dur)
+    self.slide = Slide.new(self.col, self.row, destCol, destRow, dur)
+end
 
+---@return nil
+function Entity:cancelSlide()
+    self.slide = nil
+end
 
 ---@param sx number
 ---@param sy number
 function Entity:draw(sx, sy)
     if not self.anim then return end
     local frameData = self.anim:currentFrameData()
-    local entX = sx + (1 - self.w) * TILE_W / 2
-    local entY = sy - self.w * TILE_H / 2
 
+    local col, row
     if self.slide then
-        local slideX, slideY = self.slide:pos()
-        entX = entX + slideX
-        entY = entY + slideY
+        col, row = self.slide:pos()
     else
-        entX = entX + self.col * TILE_W
-        entY = entY + self.row * TILE_H
+        col, row = self.col, self.row
     end
+
+    local entX = sx + (1 - self.w) * TILE_W / 2 + col * TILE_W
+    local entY = sy - self.w * TILE_H / 2 + row * TILE_H
+
     for _, base in pairs(frameData.bases) do
         spr(
             base.sprId,
@@ -891,11 +902,65 @@ end
 function State_InGame:leave()
 end
 
+---@type table<string, integer>
+Buttons = {
+    Up = 0,
+    Down = 1,
+    Left = 2,
+    Right = 3,
+}
+
+---@type table<integer, [integer, integer]>
+ButtonDirs = {
+    [Buttons.Up] = {0, -1},
+    [Buttons.Down] = {0, 1},
+    [Buttons.Left] = {-1, 0},
+    [Buttons.Right] = {1, 0},
+}
+
+-- map col -> row -> animation
+---@type table<integer, table<integer, Anim>>
+DirAnims = {
+    [0] = {
+        [1] = Anims.walkS,
+        [-1] = Anims.walkN,
+    },
+    [1] = {
+        [0] = Anims.walkE,
+    },
+    [-1] = {
+        [0] = Anims.walkW,
+    }
+}
+
+MOVE_SLIDE_DIR = 15
+
 function State_InGame:tick()
-    if MouseLeftJustReleased then
-        return State_GameOver.new()
+    -- TODO use mouse input too
+    local dest = {0, 0}
+    for _, id in pairs(Buttons) do
+        if not btn(id) then goto continue end
+
+        dest[1] = dest[1] + ButtonDirs[id][1]
+        dest[2] = dest[2] + ButtonDirs[id][2]
+
+        ::continue::
     end
 
+    local anim = (DirAnims[dest[1]] or {})[dest[2]] or Anims.idleS
+    if self.friend.anim ~= anim then
+        self.friend:playAnim(anim)
+    end
+
+    dest[1] = dest[1] + self.friend.col
+    dest[2] = dest[2] + self.friend.row
+
+    if self.friend.slide and (dest[1] ~= self.friend.col or dest[2] ~= self.friend.row) then
+        self.friend:cancelSlide()
+        self.friend:startSlide(dest[1], dest[2], MOVE_SLIDE_DIR)
+    elseif dest[1] ~= self.friend.col or dest[2] ~= self.friend.row then
+        self.friend:startSlide(dest[1], dest[2], MOVE_SLIDE_DIR)
+    end
 
     self.friend:tick()
 end
