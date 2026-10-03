@@ -938,27 +938,25 @@ MOVE_SLIDE_DIR = 15
 function State_InGame:tick()
     -- TODO use mouse input too
     local dest = {0, 0}
-    for _, id in pairs(Buttons) do
-        if not btn(id) then goto continue end
+    if not self.friend.slide then
+        for _, id in pairs(Buttons) do
+            local move = btn(id)
+            if not move then goto continue end
 
-        dest[1] = dest[1] + ButtonDirs[id][1]
-        dest[2] = dest[2] + ButtonDirs[id][2]
+            dest[1] = dest[1] + ButtonDirs[id][1]
+            dest[2] = dest[2] + ButtonDirs[id][2]
 
-        ::continue::
-    end
+            ::continue::
+        end
 
-    local anim = (DirAnims[dest[1]] or {})[dest[2]] or Anims.idleS
-    if self.friend.anim ~= anim then
+        local anim = (DirAnims[dest[1]] or {})[dest[2]] or Anims.idleS
         self.friend:playAnim(anim)
     end
 
-    dest[1] = dest[1] + self.friend.col
-    dest[2] = dest[2] + self.friend.row
+    if dest[1] ~= 0 or dest[2] ~= 0 then
+        dest[1] = dest[1] + self.friend.col
+        dest[2] = dest[2] + self.friend.row
 
-    if self.friend.slide and (dest[1] ~= self.friend.col or dest[2] ~= self.friend.row) then
-        self.friend:cancelSlide()
-        self.friend:startSlide(dest[1], dest[2], MOVE_SLIDE_DIR)
-    elseif dest[1] ~= self.friend.col or dest[2] ~= self.friend.row then
         self.friend:startSlide(dest[1], dest[2], MOVE_SLIDE_DIR)
     end
 
@@ -1029,10 +1027,10 @@ function TIC()
         -- (this avoids a black flicker from cls)
         goto continue
     end
-    
+
     cls(Pal.Black)
     CurrentState:draw()
-    
+
     ::continue::
 end
 
