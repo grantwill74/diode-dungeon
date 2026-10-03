@@ -950,7 +950,9 @@ function State_InGame:tick()
         end
 
         local anim = (DirAnims[dest[1]] or {})[dest[2]] or Anims.idleS
-        self.friend:playAnim(anim)
+        if anim ~= self.friend.anim then
+            self.friend:playAnim(anim)
+        end
     end
 
     if dest[1] ~= 0 or dest[2] ~= 0 then
