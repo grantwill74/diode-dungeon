@@ -933,7 +933,7 @@ DirAnims = {
     }
 }
 
-MOVE_SLIDE_DUR = 20
+MOVE_SLIDE_DUR = 15
 
 function State_InGame:tick()
     -- TODO use mouse input too
@@ -947,6 +947,10 @@ function State_InGame:tick()
             dest[2] = dest[2] + ButtonDirs[id][2]
 
             ::continue::
+        end
+
+        if dest[1] ~= 0 and dest[2] ~= 0 then
+            dest[1], dest[2] = 0, 0
         end
 
         local anim = (DirAnims[dest[1]] or {})[dest[2]] or Anims.idleS
