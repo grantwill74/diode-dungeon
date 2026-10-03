@@ -890,7 +890,7 @@ function State_InGame.new()
     self.room = Room.fromMap(15, 2, 13, 11)
     local tlx, tly = ScreenCoords(1, 0)
     self.room:render(tlx, tly)
-    self.friend = Entity.new(1, 5, 1)
+    self.friend = Entity.new(1, 6, 1)
     -- self.friend:playAnim(Anims.walkN)
 
     return self
@@ -933,7 +933,7 @@ DirAnims = {
     }
 }
 
-MOVE_SLIDE_DIR = 15
+MOVE_SLIDE_DUR = 20
 
 function State_InGame:tick()
     -- TODO use mouse input too
@@ -950,7 +950,7 @@ function State_InGame:tick()
         end
 
         local anim = (DirAnims[dest[1]] or {})[dest[2]] or Anims.idleS
-        if anim ~= self.friend.anim then
+        if not self.friend.anim or anim ~= self.friend.anim.anim then
             self.friend:playAnim(anim)
         end
     end
@@ -959,7 +959,7 @@ function State_InGame:tick()
         dest[1] = dest[1] + self.friend.col
         dest[2] = dest[2] + self.friend.row
 
-        self.friend:startSlide(dest[1], dest[2], MOVE_SLIDE_DIR)
+        self.friend:startSlide(dest[1], dest[2], MOVE_SLIDE_DUR)
     end
 
     self.friend:tick()
