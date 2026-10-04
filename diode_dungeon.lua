@@ -374,10 +374,16 @@ function Room:render(tlx, tly)
     end
 end
 
-function Room:tile(row, col)
-    Inv(row >= 1 and row <= self.h, 'room: row out of bounds')
-    Inv(col >= 1 and col <= self.w, 'room: col out of bounds')
+---@return TileType
+function Room:tileType(col, row)
+    if row < 1 or row > self.h then return TileType.Empty end
+    if col < 1 or col > self.w then return TileType.Empty end
     return self.cells[row][col]
+end
+
+---@return TileInfo
+function Room:tileInfo(col, row)
+    return TileMeta[self:tileType(col, row)]
 end
 
 
@@ -821,8 +827,8 @@ function Entity:draw(sx, sy)
         col, row = self.col, self.row
     end
 
-    local entX = sx + (1 - self.w) * TILE_W / 2 + col * TILE_W
-    local entY = sy - self.w * TILE_H / 2 + row * TILE_H
+    local entX = sx + (1 - self.w) * TILE_W / 2 + (col - 1) * TILE_W
+    local entY = sy - self.w * TILE_H / 2 + (row) * TILE_H
 
     for _, base in pairs(frameData.bases) do
         spr(
@@ -897,7 +903,7 @@ function State_InGame.new()
     self.room = Room.fromMap(15, 2, 13, 11)
     local tlx, tly = ScreenCoords(1, 0)
     self.room:render(tlx, tly)
-    self.friend = Entity.new(1, 6, 1)
+    self.friend = Entity.new(2, 6, 1)
     -- self.friend:playAnim(Anims.walkN)
 
     return self
@@ -966,13 +972,20 @@ function State_InGame:tick()
         end
     end
 
-    if dest[1] ~= 0 or dest[2] ~= 0 then
-        dest[1] = dest[1] + self.friend.col
-        dest[2] = dest[2] + self.friend.row
+    local destCol = dest[1] + self.friend.col
+    local destRow = dest[2] + self.friend.row
 
-        self.friend:startSlide(dest[1], dest[2], MOVE_SLIDE_DUR)
+    local maybeDest = self.room:tileInfo(destCol, destRow)
+
+    if (dest[1] ~= 0 or dest[2] ~= 0) and maybeDest:enterable() then
+        self.friend:startSlide(destCol, destRow, MOVE_SLIDE_DUR)
     end
-
+    
+    if (dest[1] ~= 0 or dest[2] ~= 0) and not maybeDest:enterable() then
+        local t = self.room:tileType(destCol, destRow)
+        trace(t)
+        trace(TileGraphics[t])
+    end
     self.friend:tick()
 end
 
