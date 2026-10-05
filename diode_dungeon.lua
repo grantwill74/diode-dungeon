@@ -93,6 +93,13 @@ TileMeta = {
     [TileType.Floor]   = TileInfo.new(TilePass.Walk),
 }
 
+---@param ttype TileType
+---@return boolean
+function Lightable(ttype)
+    local meta = TileMeta[ttype]
+    return meta.pass == TilePass.Light and ttype ~= TileType.DiodeOn
+end
+
 ---@alias SpriteId integer
 
 ---returns which graphic to use for a diode. only to be called on diodes.
@@ -288,6 +295,8 @@ end
 ---@class Room
 ---@field w integer
 ---@field h integer
+---@field tlx integer   # top left col of the room in the map
+---@field tly integer   # top left row of the room in the map
 ---@field cells TileType[][]
 ---@field touches integer[][] # touch count for overloadable diodes
 Room = {}
@@ -323,6 +332,8 @@ function Room.new(w, h)
     local self = setmetatable({}, {__index = Room})
     self.w = w
     self.h = h
+    self.tlx = 0
+    self.tly = 0
     self.cells = {}
     self.touches = {}
     for row=1,h do
@@ -364,6 +375,8 @@ end
 
 
 function Room:render(tlx, tly)
+    self.tlx = tlx
+    self.tly = tly
     for row=1,self.h do
         for col=1,self.w do
             local tileType = self.cells[row][col]
@@ -384,6 +397,25 @@ end
 ---@return TileInfo
 function Room:tileInfo(col, row)
     return TileMeta[self:tileType(col, row)]
+end
+
+function Room:touch(col, row)
+    Inv(col >= 1 and col <= self.w, "room: column out of bounds")
+    Inv(row >= 1 and row <= self.h, "room: row out of bounds")
+    local ttype = self:tileType(col, row)
+    local tileInfo = self:tileInfo(col, row)
+    Inv(tileInfo.pass ~= TilePass.Block, "room: touched tile not passable")
+    Inv(tileInfo.pass ~= TilePass.Die, "room: death should have happened first.")
+    self.touches[row][col] = self.touches[row][col] + 1
+
+    if Lightable(ttype) then
+        Inv(tileInfo.becomes ~= nil, "room: unknown diode type")
+        local sprId = TileGraphics[tileInfo.becomes]
+        self.cells[row][col] = tileInfo.becomes
+
+        Inv(sprId ~= nil, "room: unknown tile graphics for new diode type")
+        mset(col - 1 + self.tlx, row - 1 + self.tly, sprId)
+    end
 end
 
 
@@ -981,7 +1013,22 @@ function State_InGame:tick()
         self.friend:startSlide(destCol, destRow, MOVE_SLIDE_DUR)
     end
 
+    local slideCanComplete = self.friend.slide ~= nil
+
     self.friend:tick()
+
+    local slideCompleted = slideCanComplete and self.friend.slide == nil
+
+    -- TODO: figure out why sometimes the tile doesn't get lit
+    if slideCompleted then
+        local newTile = self.room:tileType(self.friend.col, self.friend.row)
+        local newInfo = TileMeta[newTile]
+        local deadly = newInfo.pass == TilePass.Die
+
+        if Lightable(self.room:tileType(destCol, destRow)) and not deadly then
+            self.room:touch(self.friend.col, self.friend.row)
+        end
+    end
 end
 
 function State_InGame:draw()
@@ -1087,8 +1134,8 @@ end
 -- 059:9998888988889899999998999999889999888899888989998999888889999988
 -- 080:00000000000000000cccccc00cccccc00cccccc00cccccc00cccccc000000000
 -- 081:000000000cccccc00cccccc00cccccc00cccccc00cccccc00888888000000000
--- 082:000000000ffffff00ffffff00ffffff00ffffff00ffffff00888888000000000
--- 083:000000000ffffff00ffffff00ff44ff00ff44ff00ffffff00888888000000000
+-- 082:000000000dddddd00dddddd00dddddd00dddddd00dddddd00888888000000000
+-- 083:000000000eeeeee00eeeeee00ee44ee00ee44ee00eeeeee00888888000000000
 -- 084:000000000ff44ff00ff44ff0044ff440044ff4400ff44ff00883388000000000
 -- 088:0000000000999999099999990999999909999999099999990999999909999999
 -- 089:0000000099999999999999999999999999999999999999999999999999999999
