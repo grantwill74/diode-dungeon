@@ -399,6 +399,17 @@ function Room:tileInfo(col, row)
     return TileMeta[self:tileType(col, row)]
 end
 
+function Room:setCell(col, row, tileType)
+    Inv(col >= 1 and col <= self.w, "room: column out of bounds")
+    Inv(row >= 1 and row <= self.h, "room: row out of bounds")
+    Inv(TileMeta[tileType] ~= nil, "room: unknown tile type")
+    self.cells[row][col] = tileType
+
+    local sprId = TileGraphics[tileType]
+    Inv(sprId ~= nil, "room: unknown tile graphics for new diode type")
+    mset(col - 1 + self.tlx, row - 1 + self.tly, sprId)
+end
+
 function Room:touch(col, row)
     Inv(col >= 1 and col <= self.w, "room: column out of bounds")
     Inv(row >= 1 and row <= self.h, "room: row out of bounds")
@@ -410,11 +421,7 @@ function Room:touch(col, row)
 
     if Lightable(ttype) then
         Inv(tileInfo.becomes ~= nil, "room: unknown diode type")
-        local sprId = TileGraphics[tileInfo.becomes]
-        self.cells[row][col] = tileInfo.becomes
-
-        Inv(sprId ~= nil, "room: unknown tile graphics for new diode type")
-        mset(col - 1 + self.tlx, row - 1 + self.tly, sprId)
+        self:setCell(col, row, tileInfo.becomes)
     end
 end
 
@@ -978,7 +985,7 @@ DirAnims = {
     }
 }
 
-MOVE_SLIDE_DUR = 15
+MOVE_SLIDE_DUR = 12
 
 function State_InGame:tick()
     -- TODO use mouse input too
@@ -1019,7 +1026,6 @@ function State_InGame:tick()
 
     local slideCompleted = slideCanComplete and self.friend.slide == nil
 
-    -- TODO: figure out why sometimes the tile doesn't get lit
     if slideCompleted then
         local newTile = self.room:tileType(self.friend.col, self.friend.row)
         local newInfo = TileMeta[newTile]
@@ -1104,7 +1110,48 @@ end
 
 
 -- UNIT TESTS
+RunTests = true
 
+function TestRoomSetCell()
+    local mapCol, mapRow = 0, 0
+    local originalSprId = mget(mapCol, mapRow)
+    local room = Room.new(1, 1)
+
+    room:render(mapCol, mapRow)
+    room:setCell(1, 1, TileType.Diode2)
+
+    assert(room:tileType(1, 1) == TileType.Diode2,
+        "test: Room:setCell updates room data")
+    assert(mget(mapCol, mapRow) == TileGraphics[TileType.Diode2],
+        "test: Room:setCell updates map graphics")
+
+    mset(mapCol, mapRow, originalSprId)
+end
+
+function TestRoomTouch()
+    local mapCol, mapRow = 0, 0
+    local originalSprId = mget(mapCol, mapRow)
+    local room = Room.new(1, 1)
+
+    room:render(mapCol, mapRow)
+    room:setCell(1, 1, TileType.Diode2)
+    room:touch(1, 1)
+
+    assert(room.touches[1][1] == 1,
+        "test: Room:touch increments touch count")
+    assert(room:tileType(1, 1) == TileType.Diode1,
+        "test: Room:touch advances diode state")
+    assert(mget(mapCol, mapRow) == TileGraphics[TileType.Diode1],
+        "test: Room:touch updates map graphics")
+
+    mset(mapCol, mapRow, originalSprId)
+end
+
+if RunTests then
+    TestRoomSetCell()
+    TestRoomTouch()
+    trace('unit tests passed')
+end
 
 -- <TILES>
 -- 018:0000000000000000000440000044440000444400000440000000000000000000
