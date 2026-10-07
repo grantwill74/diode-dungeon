@@ -723,6 +723,38 @@ Anims = {
             }
         },
         10
+    ),
+    die = Anim.new(
+        "die",
+        {
+            head = {
+                sprId = 416,
+                offx = 0,
+                offy = 16,
+                chroma = 0
+            },
+            body = {
+                sprId = 400,
+                offx = 0,
+                offy = 8,
+                chroma = 0,
+            },
+            ears = {
+                sprId = 368,
+                offx = 0,
+                offy = 23,
+                chroma = 0,
+            }
+        },
+        {
+            {},
+            {
+                set = {
+                    ears = {sprId = 369}
+                }
+            }
+        },
+        5
     )
 }
 
@@ -928,9 +960,12 @@ function State_MainMenu:draw()
     print(self.titleText.text, x, y, Pal.White)
 end
 
+---@alias Phase 'playing'|'dying'
+
 ---@class State_InGame : AppState
 ---@field room Room
 ---@field friend Entity
+---@field phase Phase
 State_InGame = setmetatable({}, {__index = AppState})
 
 STATUS_H = TILE_H
@@ -943,6 +978,7 @@ function State_InGame.new()
     local tlx, tly = ScreenCoords(1, 0)
     self.room:render(tlx, tly)
     self.friend = Entity.new(2, 6, 1)
+    self.phase = 'playing'
     -- self.friend:playAnim(Anims.walkN)
 
     return self
@@ -985,40 +1021,49 @@ DirAnims = {
     }
 }
 
+function State_InGame:startDying()
+    self.phase = 'dying'
+    self.friend:playAnim(Anims.die)
+end
+
 MOVE_SLIDE_DUR = 12
 
--- any good refactoring here?
-function State_InGame:tick()
-    -- TODO use mouse input too
-    -- TODO, clean this up?
-    local dest = {0, 0}
+---@return number, number # col, row
+function State_InGame:getInputDir()
+    local colDir, rowDir = 0, 0
     if not self.friend.slide then
         for _, id in pairs(Buttons) do
             local move = btn(id)
             if not move then goto continue end
 
-            dest[1] = dest[1] + ButtonDirs[id][1]
-            dest[2] = dest[2] + ButtonDirs[id][2]
+            colDir = colDir + ButtonDirs[id][1]
+            rowDir = rowDir + ButtonDirs[id][2]
 
             ::continue::
         end
 
-        if dest[1] ~= 0 and dest[2] ~= 0 then
-            dest[1], dest[2] = 0, 0
+        if colDir ~= 0 and rowDir ~= 0 then
+            colDir, rowDir = 0, 0
         end
 
-        local anim = (DirAnims[dest[1]] or {})[dest[2]] or Anims.idleS
+        local anim = (DirAnims[colDir] or {})[rowDir] or Anims.idleS
         if not self.friend.anim or anim ~= self.friend.anim.anim then
             self.friend:playAnim(anim)
         end
     end
 
-    local destCol = dest[1] + self.friend.col
-    local destRow = dest[2] + self.friend.row
+    return colDir, rowDir
+end
+
+function State_InGame:tick()
+    -- TODO use mouse input too
+    local colDir, rowDir = self:getInputDir()
+    local destCol = colDir + self.friend.col
+    local destRow = rowDir + self.friend.row
 
     local maybeDest = self.room:tileInfo(destCol, destRow)
 
-    if (dest[1] ~= 0 or dest[2] ~= 0) and maybeDest:enterable() then
+    if (colDir ~= 0 or rowDir ~= 0) and maybeDest:enterable() then
         self.friend:startSlide(destCol, destRow, MOVE_SLIDE_DUR)
     end
 
@@ -1035,6 +1080,8 @@ function State_InGame:tick()
 
         if Lightable(newTile) and not deadly then
             self.room:touch(self.friend.col, self.friend.row)
+        elseif deadly then
+            self:startDying()
         end
     end
 end
