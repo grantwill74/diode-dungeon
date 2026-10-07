@@ -960,7 +960,10 @@ function State_MainMenu:draw()
     print(self.titleText.text, x, y, Pal.White)
 end
 
----@alias Phase 'playing'|'dying'
+---@alias Phase 'playing'|'dying'|'spawning'
+
+-- TODO
+InGame_PhaseDie = {}
 
 ---@class State_InGame : AppState
 ---@field room Room
@@ -973,15 +976,19 @@ STATUS_H = TILE_H
 function State_InGame.new()
     local self = setmetatable({}, {__index = State_InGame})
 
+    self.phase = 'playing'
+    -- self.friend:playAnim(Anims.walkN)
+    self:resetRoom()
+
+    return self
+end
+
+function State_InGame:resetRoom()
     -- for now: hardcoded
     self.room = Room.fromMap(15, 2, 13, 11)
     local tlx, tly = ScreenCoords(1, 0)
     self.room:render(tlx, tly)
     self.friend = Entity.new(2, 6, 1)
-    self.phase = 'playing'
-    -- self.friend:playAnim(Anims.walkN)
-
-    return self
 end
 
 function State_InGame:enter()
@@ -1021,15 +1028,23 @@ DirAnims = {
     }
 }
 
+DIE_TIME = 60
+
 function State_InGame:startDying()
     self.phase = 'dying'
     self.friend:playAnim(Anims.die)
+end
+
+function State_InGame:startSpawning()
+    self.phase = 'spawning'
+    self.friend:playAnim(Anims.idleS)
 end
 
 MOVE_SLIDE_DUR = 12
 
 ---@return number, number # col, row
 function State_InGame:getInputDir()
+    -- TODO use mouse input too
     local colDir, rowDir = 0, 0
     if not self.friend.slide then
         for _, id in pairs(Buttons) do
@@ -1051,12 +1066,10 @@ function State_InGame:getInputDir()
             self.friend:playAnim(anim)
         end
     end
-
+    
     return colDir, rowDir
 end
-
-function State_InGame:tick()
-    -- TODO use mouse input too
+function State_InGame:tickPlaying()
     local colDir, rowDir = self:getInputDir()
     local destCol = colDir + self.friend.col
     local destRow = rowDir + self.friend.row
@@ -1083,6 +1096,26 @@ function State_InGame:tick()
         elseif deadly then
             self:startDying()
         end
+    end
+end
+
+DYING_PAL_SWAP_PHASE = 5
+
+function State_InGame:tickDying()
+    self.friend:tick()
+end
+
+function State_InGame:tickSpawning()
+    self.phase = 'playing'
+end
+
+function State_InGame:tick()
+    if self.phase == 'playing' then
+        self:tickPlaying()
+    elseif self.phase == 'dying' then
+        self:tickDying()
+    else
+        self:tickSpawning()
     end
 end
 
