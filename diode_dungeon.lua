@@ -211,6 +211,22 @@ function TickMouse()
     MouseRight = right
 end
 
+PAL_MAP_ADDR = 0x3FF0
+
+---@param index integer
+---@param mappedTo integer
+---@return nil
+function PalMapPoke(index, mappedTo)
+    poke4(PAL_MAP_ADDR << 1 + index, mappedTo)
+end
+
+---@param index integer
+---@return integer
+function PalMapPeek(index)
+    return peek4(PAL_MAP_ADDR << 1 + index)
+end
+
+
 ---@class Text
 ---@field text string
 ---@field w integer
@@ -979,6 +995,19 @@ State_InGame = setmetatable({}, {__index = AppState})
 
 STATUS_H = TILE_H
 
+PAL_MAP_IDENTITY = {
+    [0] = 0,    [1] = 1,    [2] = 2,    [3] = 3,
+    [4] = 4,    [5] = 5,    [6] = 6,    [7] = 7,
+    [8] = 8,    [9] = 9,    [10] = 10,  [11] = 11,
+    [12] = 12,  [13] = 13,  [14] = 14,  [15] = 15,
+}
+
+PAL_MAP_SHOCKING = {}
+for i=0, 15 do
+    PAL_MAP_SHOCKING[i] = Pal.White
+end
+PAL_MAP_SHOCKING[Pal.White] = Pal.Black
+
 function State_InGame.new()
     local self = setmetatable({}, {__index = State_InGame})
 
@@ -1116,10 +1145,6 @@ DYING_PAL_SWAP_PHASE = 5
 function State_InGame:tickDying()
     self.friend:tick()
 
-    if self.phaseTime % DYING_PAL_SWAP_PHASE == 0 then
-
-    end
-
     if self.phaseTime >= DIE_TIME then
         self:startSpawning()
     end
@@ -1153,8 +1178,6 @@ function State_InGame:tick()
 end
 
 function State_InGame:draw()
-    
-
     local tlx, tly = ScreenCoords(1, 0)
     local roomPixW = self.room.w * TILE_W
     local roomPixH = self.room.h * TILE_H
@@ -1162,7 +1185,16 @@ function State_InGame:draw()
     local sy = (SCRN_H_px - roomPixH - STATUS_H) / 2
     map(tlx, tly, self.room.w, self.room.h, sx, sy)
 
+    if self.phase == 'dying' and self.phaseTime % DYING_PAL_SWAP_PHASE == 0 then
+        for i=0, 15 do
+            PalMapPoke(i, PAL_MAP_SHOCKING[i])
+        end
+    end
     self.friend:draw(sx, sy)
+
+    for i=0, 15 do
+        PalMapPoke(i, PAL_MAP_IDENTITY[i])
+    end
 end
 
 ---@class State_GameOver : AppState
