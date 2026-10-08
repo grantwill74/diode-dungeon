@@ -299,6 +299,8 @@ end
 ---@field tly integer   # top left row of the room in the map
 ---@field cells TileType[][]
 ---@field touches integer[][] # touch count for overloadable diodes
+---@field startCol integer
+---@field startRow integer
 Room = {}
 
 ROOM_MAX_WIDTH = SCRN_W_tl
@@ -334,6 +336,8 @@ function Room.new(w, h)
     self.h = h
     self.tlx = 0
     self.tly = 0
+    self.startCol = 0
+    self.startRow = 0
     self.cells = {}
     self.touches = {}
     for row=1,h do
@@ -368,6 +372,10 @@ function Room.fromMap(x, y, w, h)
                 'room: only spr #0 is allowed to be empty. Got: ' .. ToS(sprId))
             room.cells[row][col] = tileType
             room.touches[row][col] = 0
+            if tileType == TileType.Start then
+                room.startCol = col
+                room.startRow = row
+            end
         end
     end
     return room
@@ -962,13 +970,11 @@ end
 
 ---@alias Phase 'playing'|'dying'|'spawning'
 
--- TODO
-InGame_PhaseDie = {}
-
 ---@class State_InGame : AppState
 ---@field room Room
 ---@field friend Entity
 ---@field phase Phase
+---@field phaseTime integer
 State_InGame = setmetatable({}, {__index = AppState})
 
 STATUS_H = TILE_H
@@ -988,7 +994,8 @@ function State_InGame:resetRoom()
     self.room = Room.fromMap(15, 2, 13, 11)
     local tlx, tly = ScreenCoords(1, 0)
     self.room:render(tlx, tly)
-    self.friend = Entity.new(2, 6, 1)
+    self.friend = Entity.new(self.room.startCol, self.room.startRow, 1)
+    self.phaseTime = 0
 end
 
 function State_InGame:enter()
@@ -1032,11 +1039,13 @@ DIE_TIME = 60
 
 function State_InGame:startDying()
     self.phase = 'dying'
+    self.phaseTime = 0
     self.friend:playAnim(Anims.die)
 end
 
 function State_InGame:startSpawning()
     self.phase = 'spawning'
+    self.phaseTime = 0
     self.friend:playAnim(Anims.idleS)
 end
 
@@ -1069,6 +1078,9 @@ function State_InGame:getInputDir()
     
     return colDir, rowDir
 end
+
+
+
 function State_InGame:tickPlaying()
     local colDir, rowDir = self:getInputDir()
     local destCol = colDir + self.friend.col
@@ -1103,10 +1115,29 @@ DYING_PAL_SWAP_PHASE = 5
 
 function State_InGame:tickDying()
     self.friend:tick()
+
+    if self.phaseTime % DYING_PAL_SWAP_PHASE == 0 then
+
+    end
+
+    if self.phaseTime >= DIE_TIME then
+        self:startSpawning()
+    end
+end
+
+SPAWN_TIME = 30
+
+function State_InGame:startPlaying()
+        self:resetRoom()
+        self.phase = 'playing'
 end
 
 function State_InGame:tickSpawning()
-    self.phase = 'playing'
+    self.friend.col = self.room.startCol
+    self.friend.row = self.room.startRow
+    --if self.phaseTime >= SPAWN_TIME then
+        self:startPlaying()
+    --end
 end
 
 function State_InGame:tick()
@@ -1117,9 +1148,13 @@ function State_InGame:tick()
     else
         self:tickSpawning()
     end
+
+    self.phaseTime = self.phaseTime + 1
 end
 
 function State_InGame:draw()
+    
+
     local tlx, tly = ScreenCoords(1, 0)
     local roomPixW = self.room.w * TILE_W
     local roomPixH = self.room.h * TILE_H
