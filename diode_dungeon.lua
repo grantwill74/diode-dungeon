@@ -217,13 +217,13 @@ PAL_MAP_ADDR = 0x3FF0
 ---@param mappedTo integer
 ---@return nil
 function PalMapPoke(index, mappedTo)
-    poke4(PAL_MAP_ADDR << 1 + index, mappedTo)
+    poke4((PAL_MAP_ADDR << 1) + index, mappedTo)
 end
 
 ---@param index integer
 ---@return integer
 function PalMapPeek(index)
-    return peek4(PAL_MAP_ADDR << 1 + index)
+    return peek4((PAL_MAP_ADDR << 1) + index)
 end
 
 
