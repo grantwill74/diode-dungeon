@@ -430,27 +430,7 @@ function Room:render(tlx, tly)
     for row=1,self.h do
         for col=1,self.w do
             local tileType = self.cells[row][col]
-            local sprId
-            if tileType == TileType.Wall then
-                local bits = 0
-                if self.cells[row - 1] and self.cells[row - 1][col] == TileType.Wall then
-                    bits = bits | WallBits.North
-                end
-                if self.cells[row + 1] and self.cells[row + 1][col] == TileType.Wall then
-                    bits = bits | WallBits.South
-                end
-                if self.cells[row][col + 1] and self.cells[row][col + 1] == TileType.Wall then
-                    bits = bits | WallBits.East
-                end
-                if self.cells[row][col - 1] and self.cells[row][col - 1] == TileType.Wall then
-                    bits = bits | WallBits.West
-                end
-                sprId = WallGraphics[bits]
-            else
-                sprId = TileGraphics[tileType]
-            end
-            Inv(sprId ~= nil, 'room: unknown tile type')
-            mset(col - 1 + tlx, row - 1 + tly, sprId)
+            self:setCell(col, row, tileType)
         end
     end
 end
@@ -473,8 +453,27 @@ function Room:setCell(col, row, tileType)
     Inv(TileMeta[tileType] ~= nil, "room: unknown tile type")
     self.cells[row][col] = tileType
 
-    local sprId = TileGraphics[tileType]
-    Inv(sprId ~= nil, "room: unknown tile graphics for new diode type")
+    local sprId
+    if tileType == TileType.Wall then
+        local bits = 0
+        if self.cells[row - 1] and self.cells[row - 1][col] == TileType.Wall then
+            bits = bits | WallBits.North
+        end
+        if self.cells[row + 1] and self.cells[row + 1][col] == TileType.Wall then
+            bits = bits | WallBits.South
+        end
+        if self.cells[row][col + 1] and self.cells[row][col + 1] == TileType.Wall then
+            bits = bits | WallBits.East
+        end
+        if self.cells[row][col - 1] and self.cells[row][col - 1] == TileType.Wall then
+            bits = bits | WallBits.West
+        end
+        sprId = WallGraphics[bits]
+    else
+        sprId = TileGraphics[tileType]
+    end
+
+    Inv(sprId ~= nil, 'room: unknown tile type')
     mset(col - 1 + self.tlx, row - 1 + self.tly, sprId)
 end
 
@@ -1335,9 +1334,86 @@ function TestRoomTouch()
     mset(mapCol, mapRow, originalSprId)
 end
 
+function TestWallAutotileMasks()
+    local mapCol, mapRow = 0, 0
+    local originalSprites = {}
+    for row=0,2 do
+        originalSprites[row] = {}
+        for col=0,2 do
+            originalSprites[row][col] = mget(mapCol + col, mapRow + row)
+        end
+    end
+
+    local neighbors = {
+        {WallBits.North, 2, 1},
+        {WallBits.East, 3, 2},
+        {WallBits.South, 2, 3},
+        {WallBits.West, 1, 2},
+    }
+    local actualSprites = {}
+    for bits=0,15 do
+        local room = Room.new(3, 3)
+        room.cells[2][2] = TileType.Wall
+        for _, neighbor in ipairs(neighbors) do
+            if (bits & neighbor[1]) ~= 0 then
+                room.cells[neighbor[3]][neighbor[2]] = TileType.Wall
+            end
+        end
+
+        room:render(mapCol, mapRow)
+        actualSprites[bits] = mget(mapCol + 1, mapRow + 1)
+    end
+
+    for row=0,2 do
+        for col=0,2 do
+            mset(mapCol + col, mapRow + row, originalSprites[row][col])
+        end
+    end
+
+    for bits=0,15 do
+        assert(actualSprites[bits] == WallGraphics[bits],
+            'test: wall autotile resolves mask ' .. ToS(bits))
+    end
+end
+
+-- TODO: make sure setCell updates adjacent cells to fix this test
+function TestRoomSetCellRefreshesWallNeighbors()
+    local mapCol, mapRow = 0, 0
+    local originalSprites = {
+        mget(mapCol, mapRow),
+        mget(mapCol + 1, mapRow),
+    }
+    local room = Room.new(2, 1)
+    room:render(mapCol, mapRow)
+
+    room:setCell(1, 1, TileType.Wall)
+    room:setCell(2, 1, TileType.Wall)
+    local addedLeftSprite = mget(mapCol, mapRow)
+    local addedRightSprite = mget(mapCol + 1, mapRow)
+
+    room:render(mapCol, mapRow)
+    room:setCell(2, 1, TileType.Empty)
+    local removedLeftSprite = mget(mapCol, mapRow)
+    local removedRightSprite = mget(mapCol + 1, mapRow)
+
+    mset(mapCol, mapRow, originalSprites[1])
+    mset(mapCol + 1, mapRow, originalSprites[2])
+
+    assert(addedLeftSprite == WallGraphics[WallBits.East],
+        'test: adding an adjacent wall refreshes the existing wall')
+    assert(addedRightSprite == WallGraphics[WallBits.West],
+        'test: adding a wall resolves its west connection')
+    assert(removedLeftSprite == WallGraphics[0],
+        'test: removing an adjacent wall refreshes the remaining wall')
+    assert(removedRightSprite == TileGraphics[TileType.Empty],
+        'test: removing a wall updates its map graphic')
+end
+
 if RunTests then
     TestRoomSetCell()
     TestRoomTouch()
+    TestWallAutotileMasks()
+    TestRoomSetCellRefreshesWallNeighbors()
     trace('unit tests passed')
 end
 
@@ -1404,7 +1480,7 @@ end
 -- 132:00000000000000000dd44dd00dd44dd004444440044444400dd44dd000000000
 -- 140:0888888088888888888998888899998888999988889999888999999899999999
 -- 142:0888888089888898889999888899998888999988889999888988889808888880
--- 143:8888888888888888999999999999999999999999999999999999999989999998
+-- 143:8888888888888888999999999999999999999999999999999999999999999999
 -- 144:0000000000000000066666600666666006666660066666600666666000000000
 -- 145:0000000000000000055555500555555005555550055555500555555000000000
 -- 147:000000000cccccc00cc44cc00cc44cc00cccccc00cccccc00888888000000000
