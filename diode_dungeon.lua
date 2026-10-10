@@ -337,7 +337,7 @@ TileGraphics = {
     [TileType.DiodeOn]  = 81,
 }
 
-WallBits = {
+NeighBits = {
     North   = 1 << 0,
     East    = 1 << 1,
     South   = 1 << 2,
@@ -346,21 +346,21 @@ WallBits = {
 
 WallGraphics = {
     [0]              = 142,
-    [WallBits.North] = 172,
-    [WallBits.East]  = 155,
-    [WallBits.South] = 140,
-    [WallBits.West]  = 157,
-    [WallBits.North | WallBits.East | WallBits.South | WallBits.West] = 156,
-    [WallBits.North | WallBits.East]    = 219,
-    [WallBits.North | WallBits.South]   = 203,
-    [WallBits.North | WallBits.West]    = 221,
-    [WallBits.East | WallBits.South]    = 187,
-    [WallBits.East | WallBits.West]     = 188,
-    [WallBits.South | WallBits.West]    = 189,
-    [WallBits.North | WallBits.East | WallBits.South]   = 159,
-    [WallBits.North | WallBits.East | WallBits.West]    = 191,
-    [WallBits.North | WallBits.South | WallBits.West]   = 175,
-    [WallBits.East | WallBits.South | WallBits.West]    = 143,
+    [NeighBits.North] = 172,
+    [NeighBits.East]  = 155,
+    [NeighBits.South] = 140,
+    [NeighBits.West]  = 157,
+    [NeighBits.North | NeighBits.East | NeighBits.South | NeighBits.West] = 156,
+    [NeighBits.North | NeighBits.East]    = 219,
+    [NeighBits.North | NeighBits.South]   = 203,
+    [NeighBits.North | NeighBits.West]    = 221,
+    [NeighBits.East | NeighBits.South]    = 187,
+    [NeighBits.East | NeighBits.West]     = 188,
+    [NeighBits.South | NeighBits.West]    = 189,
+    [NeighBits.North | NeighBits.East | NeighBits.South]   = 159,
+    [NeighBits.North | NeighBits.East | NeighBits.West]    = 191,
+    [NeighBits.North | NeighBits.South | NeighBits.West]   = 175,
+    [NeighBits.East | NeighBits.South | NeighBits.West]    = 143,
 }
 
 ---create an empty room with the given width and height
@@ -442,39 +442,80 @@ function Room:tileType(col, row)
     return self.cells[row][col]
 end
 
+---@param col integer
+---@param row integer
 ---@return TileInfo
 function Room:tileInfo(col, row)
     return TileMeta[self:tileType(col, row)]
+end
+
+NeighborOffsets = {
+    {col = 0, row = -1, bits = NeighBits.North, oppBits = NeighBits.South},
+    {col = 0, row = 1, bits = NeighBits.South, oppBits = NeighBits.North},
+    {col = 1, row = 0, bits = NeighBits.East, oppBits = NeighBits.West},
+    {col = -1, row = 0, bits = NeighBits.West, oppBits = NeighBits.East},
+}
+
+---@param col integer
+---@param row integer
+---@param ofType TileType
+---@return integer
+function Room:neighbors(col, row, ofType)
+    local bits = 0
+    for _, neigh in ipairs(NeighborOffsets) do
+        if self:tileType(col + neigh.col, row + neigh.row) == ofType then
+            bits = bits | neigh.bits
+        end
+    end
+
+    return bits
 end
 
 function Room:setCell(col, row, tileType)
     Inv(col >= 1 and col <= self.w, "room: column out of bounds")
     Inv(row >= 1 and row <= self.h, "room: row out of bounds")
     Inv(TileMeta[tileType] ~= nil, "room: unknown tile type")
+    local formerType = self:tileType(col, row)
     self.cells[row][col] = tileType
+    ---@type integer|nil
+    local spr = nil
 
-    local sprId
     if tileType == TileType.Wall then
-        local bits = 0
-        if self.cells[row - 1] and self.cells[row - 1][col] == TileType.Wall then
-            bits = bits | WallBits.North
+        local neigh = self:neighbors(col, row, TileType.Wall)
+        for _, off in ipairs(NeighborOffsets) do
+            local neighType = self:tileType(col + off.col, row + off.row)
+            if neighType ~= TileType.Wall then goto continue end
+            if (neigh & off.bits) ~= 0 then
+                local neighborsBits = self:neighbors(col + off.col, row + off.row, TileType.Wall)
+                neighborsBits = neighborsBits | off.oppBits
+                local neighSpr = WallGraphics[neighborsBits]
+                mset(col - 1 + self.tlx + off.col, row - 1 + self.tly + off.row, neighSpr)
+            end
+            ::continue::
         end
-        if self.cells[row + 1] and self.cells[row + 1][col] == TileType.Wall then
-            bits = bits | WallBits.South
+        spr = WallGraphics[neigh]
+    elseif formerType == TileType.Wall then
+        local neigh = self:neighbors(col, row, TileType.Wall)
+        for _, off in ipairs(NeighborOffsets) do
+            local neighType = self:tileType(col + off.col, row + off.row)
+            if neighType ~= TileType.Wall then goto continue end
+            if (neigh & off.bits) ~= 0 then
+                local neighborsBits = self:neighbors(col + off.col, row + off.row, TileType.Wall)
+                -- neighborsBits = neighborsBits ~ off.oppBits
+                -- commented out: the bits are already right from self:neighbors
+                local neighSpr = WallGraphics[neighborsBits]
+                mset(col - 1 + self.tlx + off.col, row - 1 + self.tly + off.row, neighSpr)
+            end
+            ::continue::
         end
-        if self.cells[row][col + 1] and self.cells[row][col + 1] == TileType.Wall then
-            bits = bits | WallBits.East
-        end
-        if self.cells[row][col - 1] and self.cells[row][col - 1] == TileType.Wall then
-            bits = bits | WallBits.West
-        end
-        sprId = WallGraphics[bits]
+        spr = TileGraphics[tileType]
     else
-        sprId = TileGraphics[tileType]
+        spr = TileGraphics[tileType]
     end
 
-    Inv(sprId ~= nil, 'room: unknown tile type')
-    mset(col - 1 + self.tlx, row - 1 + self.tly, sprId)
+    Inv(spr ~= nil, 'room: unknown tile type')
+    spr = spr --[[@as integer]]
+    mset(col - 1 + self.tlx, row - 1 + self.tly, spr)
 end
 
 function Room:touch(col, row)
@@ -1334,79 +1375,57 @@ function TestRoomTouch()
     mset(mapCol, mapRow, originalSprId)
 end
 
-function TestWallAutotileMasks()
-    local mapCol, mapRow = 0, 0
-    local originalSprites = {}
-    for row=0,2 do
-        originalSprites[row] = {}
-        for col=0,2 do
-            originalSprites[row][col] = mget(mapCol + col, mapRow + row)
-        end
-    end
+local TEST_MAP_COL, TEST_MAP_ROW = 0, 0
 
-    local neighbors = {
-        {WallBits.North, 2, 1},
-        {WallBits.East, 3, 2},
-        {WallBits.South, 2, 3},
-        {WallBits.West, 1, 2},
-    }
-    local actualSprites = {}
+local WallNeighborCases = {
+    {name = 'north', bit = NeighBits.North, col = 2, row = 1, opposite = NeighBits.South},
+    {name = 'east',  bit = NeighBits.East,  col = 3, row = 2, opposite = NeighBits.West},
+    {name = 'south', bit = NeighBits.South, col = 2, row = 3, opposite = NeighBits.North},
+    {name = 'west',  bit = NeighBits.West,  col = 1, row = 2, opposite = NeighBits.East},
+}
+
+function TestWallAutotileMasks()
     for bits=0,15 do
         local room = Room.new(3, 3)
         room.cells[2][2] = TileType.Wall
-        for _, neighbor in ipairs(neighbors) do
-            if (bits & neighbor[1]) ~= 0 then
-                room.cells[neighbor[3]][neighbor[2]] = TileType.Wall
+
+        for _, neighbor in ipairs(WallNeighborCases) do
+            if (bits & neighbor.bit) ~= 0 then
+                room.cells[neighbor.row][neighbor.col] = TileType.Wall
             end
         end
 
-        room:render(mapCol, mapRow)
-        actualSprites[bits] = mget(mapCol + 1, mapRow + 1)
-    end
-
-    for row=0,2 do
-        for col=0,2 do
-            mset(mapCol + col, mapRow + row, originalSprites[row][col])
-        end
-    end
-
-    for bits=0,15 do
-        assert(actualSprites[bits] == WallGraphics[bits],
+        room:render(TEST_MAP_COL, TEST_MAP_ROW)
+        assert(mget(TEST_MAP_COL + 1, TEST_MAP_ROW + 1) == WallGraphics[bits],
             'test: wall autotile resolves mask ' .. ToS(bits))
     end
 end
 
--- TODO: make sure setCell updates adjacent cells to fix this test
 function TestRoomSetCellRefreshesWallNeighbors()
-    local mapCol, mapRow = 0, 0
-    local originalSprites = {
-        mget(mapCol, mapRow),
-        mget(mapCol + 1, mapRow),
-    }
-    local room = Room.new(2, 1)
-    room:render(mapCol, mapRow)
+    local room = Room.new(3, 3)
+    room:render(TEST_MAP_COL, TEST_MAP_ROW)
 
-    room:setCell(1, 1, TileType.Wall)
-    room:setCell(2, 1, TileType.Wall)
-    local addedLeftSprite = mget(mapCol, mapRow)
-    local addedRightSprite = mget(mapCol + 1, mapRow)
+    for _, neighbor in ipairs(WallNeighborCases) do
+        room:setCell(2, 2, TileType.Wall)
+        room:setCell(neighbor.col, neighbor.row, TileType.Wall)
 
-    room:render(mapCol, mapRow)
-    room:setCell(2, 1, TileType.Empty)
-    local removedLeftSprite = mget(mapCol, mapRow)
-    local removedRightSprite = mget(mapCol + 1, mapRow)
+        assert(mget(TEST_MAP_COL + 1, TEST_MAP_ROW + 1) == WallGraphics[neighbor.bit],
+            'test: adding a ' .. neighbor.name .. ' wall refreshes the existing wall')
+        assert(mget(TEST_MAP_COL + neighbor.col - 1, TEST_MAP_ROW + neighbor.row - 1)
+                == WallGraphics[neighbor.opposite],
+            'test: adding a ' .. neighbor.name .. ' wall resolves its opposite connection')
 
-    mset(mapCol, mapRow, originalSprites[1])
-    mset(mapCol + 1, mapRow, originalSprites[2])
+        room:render(TEST_MAP_COL, TEST_MAP_ROW)
+        room:setCell(neighbor.col, neighbor.row, TileType.Empty)
 
-    assert(addedLeftSprite == WallGraphics[WallBits.East],
-        'test: adding an adjacent wall refreshes the existing wall')
-    assert(addedRightSprite == WallGraphics[WallBits.West],
-        'test: adding a wall resolves its west connection')
-    assert(removedLeftSprite == WallGraphics[0],
-        'test: removing an adjacent wall refreshes the remaining wall')
-    assert(removedRightSprite == TileGraphics[TileType.Empty],
-        'test: removing a wall updates its map graphic')
+        assert(mget(TEST_MAP_COL + 1, TEST_MAP_ROW + 1) == WallGraphics[0],
+            'test: removing a ' .. neighbor.name .. ' wall refreshes the remaining wall')
+        assert(mget(TEST_MAP_COL + neighbor.col - 1, TEST_MAP_ROW + neighbor.row - 1)
+                == TileGraphics[TileType.Empty],
+            'test: removing a ' .. neighbor.name .. ' wall updates its map graphic')
+
+        room:setCell(2, 2, TileType.Empty)
+    end
 end
 
 if RunTests then
