@@ -1405,29 +1405,81 @@ function TestWallAutotileMasks()
 end
 
 function TestRoomSetCellRefreshesWallNeighbors()
-    local room = Room.new(3, 3)
-    room:render(TEST_MAP_COL, TEST_MAP_ROW)
-
-    for _, neighbor in ipairs(WallNeighborCases) do
-        room:setCell(2, 2, TileType.Wall)
-        room:setCell(neighbor.col, neighbor.row, TileType.Wall)
-
-        assert(mget(TEST_MAP_COL + 1, TEST_MAP_ROW + 1) == WallGraphics[neighbor.bit],
-            'test: adding a ' .. neighbor.name .. ' wall refreshes the existing wall')
-        assert(mget(TEST_MAP_COL + neighbor.col - 1, TEST_MAP_ROW + neighbor.row - 1)
-                == WallGraphics[neighbor.opposite],
-            'test: adding a ' .. neighbor.name .. ' wall resolves its opposite connection')
-
+    -- Exercise every combination of walls directly beside the changed cell.
+    for mask=0,15 do
+        local room = Room.new(3, 3)
+        for _, neighbor in ipairs(WallNeighborCases) do
+            if (mask & neighbor.bit) ~= 0 then
+                room.cells[neighbor.row][neighbor.col] = TileType.Wall
+            end
+        end
         room:render(TEST_MAP_COL, TEST_MAP_ROW)
-        room:setCell(neighbor.col, neighbor.row, TileType.Empty)
 
-        assert(mget(TEST_MAP_COL + 1, TEST_MAP_ROW + 1) == WallGraphics[0],
-            'test: removing a ' .. neighbor.name .. ' wall refreshes the remaining wall')
-        assert(mget(TEST_MAP_COL + neighbor.col - 1, TEST_MAP_ROW + neighbor.row - 1)
-                == TileGraphics[TileType.Empty],
-            'test: removing a ' .. neighbor.name .. ' wall updates its map graphic')
+        room:setCell(2, 2, TileType.Wall)
+        assert(mget(TEST_MAP_COL + 1, TEST_MAP_ROW + 1) == WallGraphics[mask],
+            'test: adding a wall resolves neighbor mask ' .. ToS(mask))
+        for _, neighbor in ipairs(WallNeighborCases) do
+            if (mask & neighbor.bit) ~= 0 then
+                assert(mget(TEST_MAP_COL + neighbor.col - 1, TEST_MAP_ROW + neighbor.row - 1)
+                        == WallGraphics[neighbor.opposite],
+                    'test: adding a wall refreshes the ' .. neighbor.name .. ' neighbor')
+            end
+        end
 
         room:setCell(2, 2, TileType.Empty)
+        assert(mget(TEST_MAP_COL + 1, TEST_MAP_ROW + 1) == TileGraphics[TileType.Empty],
+            'test: removing a wall updates its map graphic')
+        for _, neighbor in ipairs(WallNeighborCases) do
+            if (mask & neighbor.bit) ~= 0 then
+                assert(mget(TEST_MAP_COL + neighbor.col - 1, TEST_MAP_ROW + neighbor.row - 1)
+                        == WallGraphics[0],
+                    'test: removing a wall refreshes the ' .. neighbor.name .. ' neighbor')
+            end
+        end
+    end
+
+    -- A neighboring wall can also connect to walls beyond the changed cell.
+    -- Vary its other three sides (4 directions x 8 patterns); the 5x5 room
+    -- keeps all of those positions inside the room for every direction.
+    for _, neighbor in ipairs(WallNeighborCases) do
+        -- Shift the direction cases from their (2,2) center to room center (3,3).
+        local targetCol = neighbor.col + 1
+        local targetRow = neighbor.row + 1
+        -- consider all combinations of the other 3 walls around the neighbor but 
+        -- not including the center of the 5x5 room
+        for mask=0,7 do
+            local room = Room.new(5, 5)
+            room.cells[targetRow][targetCol] = TileType.Wall
+
+            -- mask packs the three non-center sides; otherBits holds their actual NeighBits.
+            local otherBits = 0
+            local maskBit = 0
+            for _, otherNeighbor in ipairs(WallNeighborCases) do
+                if otherNeighbor.bit ~= neighbor.opposite then
+                    local offsetCol = otherNeighbor.col - 2
+                    local offsetRow = otherNeighbor.row - 2
+                    if (mask & (1 << maskBit)) ~= 0 then
+                        room.cells[targetRow + offsetRow][targetCol + offsetCol] = TileType.Wall
+                        otherBits = otherBits | otherNeighbor.bit
+                    end
+                    -- Advance the mask index for the next neighbor not facing the center.
+                    maskBit = maskBit + 1
+                end
+            end
+
+            room:render(TEST_MAP_COL, TEST_MAP_ROW)
+            room:setCell(3, 3, TileType.Wall)
+            -- Adding the center wall should add only its connection to the target's mask.
+            assert(mget(TEST_MAP_COL + targetCol - 1, TEST_MAP_ROW + targetRow - 1)
+                    == WallGraphics[otherBits | neighbor.opposite],
+                'test: adding a wall preserves the ' .. neighbor.name .. ' neighbor mask ' .. ToS(mask))
+
+            room:setCell(3, 3, TileType.Empty)
+            -- Removing it should leave the target's other three connections intact.
+            assert(mget(TEST_MAP_COL + targetCol - 1, TEST_MAP_ROW + targetRow - 1)
+                    == WallGraphics[otherBits],
+                'test: removing a wall preserves the ' .. neighbor.name .. ' neighbor mask ' .. ToS(mask))
+        end
     end
 end
 
