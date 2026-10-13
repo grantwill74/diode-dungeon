@@ -1022,6 +1022,12 @@ AppState = {}
 function AppState:enter()
 end
 
+--- called after enter, so enter can queue up state changes
+---@return nil
+function AppState:ready()
+
+end
+
 ---@return nil
 function AppState:leave()
 end
@@ -1108,8 +1114,10 @@ end
 
 function State_InGame:enter()
     Pager.sync(PageMasks.Music, 1, false)
+end
 
-    music(0, 0, 0, true)
+function State_InGame:ready()
+    music(1, 0, 0, true)
 end
 
 function State_InGame:leave()
@@ -1305,11 +1313,29 @@ function State_GameOver:draw()
     print(text.text, CenterOff(SCRN_W_px - text.w), CenterOff(SCRN_H_px), Pal.White)
 end
 
+
+---@type AppState
 CurrentState = State_MainMenu.new()
 
-function AppTransition(newState)
+---@type AppState|nil
+PendingState = CurrentState
+
+---@param newState AppState
+---@return nil
+function AppStateEnter(newState)
     CurrentState:leave()
-    CurrentState = newState
+    PendingState = newState
+    PendingState:enter()
+end
+
+---@return nil
+function AppStateReady()
+    PendingState:ready()
+    CurrentState = PendingState
+    PendingState = nil
+end
+
+function BOOT()
     CurrentState:enter()
 end
 
@@ -1323,9 +1349,15 @@ function TIC()
 
 
     if not Pager.busy() then
-        local newState = CurrentState:tick()
-        if newState then
-            AppTransition(newState)
+        if PendingState then
+            AppStateReady()
+            goto continue
+        else
+            local newState = CurrentState:tick()
+            if newState then
+                AppStateEnter(newState)
+                goto continue
+            end
         end
     else
         -- Pager is busy, skip ticking the current state
