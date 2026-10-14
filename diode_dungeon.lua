@@ -1377,7 +1377,6 @@ RunTests = true
 
 function TestRoomSetCell()
     local mapCol, mapRow = 0, 0
-    local originalSprId = mget(mapCol, mapRow)
     local room = Room.new(1, 1)
 
     room:render(mapCol, mapRow)
@@ -1387,27 +1386,48 @@ function TestRoomSetCell()
         "test: Room:setCell updates room data")
     assert(mget(mapCol, mapRow) == TileGraphics[TileType.Diode2],
         "test: Room:setCell updates map graphics")
-
-    mset(mapCol, mapRow, originalSprId)
 end
 
 function TestRoomTouch()
     local mapCol, mapRow = 0, 0
-    local originalSprId = mget(mapCol, mapRow)
     local room = Room.new(1, 1)
 
     room:render(mapCol, mapRow)
-    room:setCell(1, 1, TileType.Diode2)
-    room:touch(1, 1)
+    room:setCell(1, 1, TileType.Diode3)
 
-    assert(room.touches[1][1] == 1,
-        "test: Room:touch increments touch count")
-    assert(room:tileType(1, 1) == TileType.Diode1,
-        "test: Room:touch advances diode state")
-    assert(mget(mapCol, mapRow) == TileGraphics[TileType.Diode1],
-        "test: Room:touch updates map graphics")
+    local expectedTypes = {
+        TileType.Diode2,
+        TileType.Diode1,
+        TileType.DiodeOn,
+    }
+    for _, expectedType in ipairs(expectedTypes) do
+        room:touch(1, 1)
+        assert(room:tileType(1, 1) == expectedType,
+            "test: Room:touch advances the diode chain to " .. ToS(expectedType))
+        assert(mget(mapCol, mapRow) == TileGraphics[expectedType],
+            "test: Room:touch renders diode type " .. ToS(expectedType))
+    end
+end
 
-    mset(mapCol, mapRow, originalSprId)
+function TestSteppingOnActivatedDiodeStartsDeath()
+    local mapCol, mapRow = 0, 0
+    local room = Room.new(2, 1)
+    room:render(mapCol, mapRow)
+    room:setCell(2, 1, TileType.DiodeOn)
+
+    local state = setmetatable({
+        room = room,
+        friend = Entity.new(1, 1, 1),
+        phase = 'playing',
+        phaseTime = 0,
+    }, {__index = State_InGame})
+    state.friend:startSlide(2, 1, 1)
+    state:tickPlaying()
+
+    assert(state.friend.col == 2 and state.friend.row == 1,
+        'test: player completes the step onto the activated diode')
+    assert(state.phase == 'dying',
+        'test: stepping on an activated diode starts the death phase')
 end
 
 local TEST_MAP_COL, TEST_MAP_ROW = 0, 0
@@ -1442,7 +1462,7 @@ function TestRoomSetCellRefreshesWallNeighbors()
         local room = Room.new(3, 3)
         for _, neighbor in ipairs(WallNeighborCases) do
             if (mask & neighbor.bit) ~= 0 then
-                room.cells[neighbor.row][neighbor.col] = TileType.Wall
+                room:setCell(neighbor.col, neighbor.row, TileType.Wall)
             end
         end
         room:render(TEST_MAP_COL, TEST_MAP_ROW)
@@ -1481,7 +1501,7 @@ function TestRoomSetCellRefreshesWallNeighbors()
         -- not including the center of the 5x5 room
         for mask=0,7 do
             local room = Room.new(5, 5)
-            room.cells[targetRow][targetCol] = TileType.Wall
+            room:setCell(targetCol, targetRow, TileType.Wall)
 
             -- mask packs the three non-center sides; otherBits holds their actual NeighBits.
             local otherBits = 0
@@ -1491,7 +1511,11 @@ function TestRoomSetCellRefreshesWallNeighbors()
                     local offsetCol = otherNeighbor.col - 2
                     local offsetRow = otherNeighbor.row - 2
                     if (mask & (1 << maskBit)) ~= 0 then
-                        room.cells[targetRow + offsetRow][targetCol + offsetCol] = TileType.Wall
+                        room:setCell(
+                            targetCol + offsetCol,
+                            targetRow + offsetRow,
+                            TileType.Wall
+                        )
                         otherBits = otherBits | otherNeighbor.bit
                     end
                     -- Advance the mask index for the next neighbor not facing the center.
@@ -1518,6 +1542,7 @@ end
 if RunTests then
     TestRoomSetCell()
     TestRoomTouch()
+    TestSteppingOnActivatedDiodeStartsDeath()
     TestWallAutotileMasks()
     TestRoomSetCellRefreshesWallNeighbors()
     trace('unit tests passed')
@@ -1802,7 +1827,7 @@ end
 
 -- <TRACKS1>
 -- 000:1c04805817021c0480982702b03e80b43e02bc3e80354e808945104945104945954945d6756a17d10e100000000000005f0000
--- 001:0680000682200682e80682e84690c90000000000000000000000000000000000000000000000000000000000000000006e0000
+-- 001:0680000682200000000000000000000000000000000000000000000000000000000000000000000000000000000000006e0000
 -- </TRACKS1>
 
 -- <FLAGS>
