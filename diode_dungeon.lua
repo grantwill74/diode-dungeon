@@ -1241,12 +1241,12 @@ function State_InGame:tickPlaying()
 
         if Lightable(newTile) and not deadly then
             self.room:touch(self.friend.col, self.friend.row)
-            sfx(Sfx.DiodeOn, 'C-4', 60, SfxChannel, 4)
+            -- sfx(Sfx.DiodeOn, 'C-4', 60, SfxChannel, 4)
         elseif deadly then
             self:startDying()
             -- sfx(zap)
         else
-            sfx(Sfx.Step, 'C-4', 60, SfxChannel, SFX_MAX_VOL)
+            -- sfx(Sfx.Step, 'C-4', 60, SfxChannel, SFX_MAX_VOL)
         end
 
     end
@@ -1852,7 +1852,7 @@ end
 
 -- <TRACKS1>
 -- 000:1c04805817021c0480982702b03e80b43e02bc3e80354e808945104945104945954945d6756a17d10e100000000000005f0000
--- 001:0680000682200000000000000000000000000000000000000000000000000000000000000000000000000000000000006e0000
+-- 001:0680000682200682e80682e84696e94690000000000000000000000000000000000000000000000000000000000000006e0000
 -- </TRACKS1>
 
 -- <FLAGS>
