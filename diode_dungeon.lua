@@ -314,7 +314,8 @@ end
 ---@field tlx integer   # top left col of the room in the map
 ---@field tly integer   # top left row of the room in the map
 ---@field cells TileType[][]
----@field touches integer[][] # touch count for overloadable diodes
+---@field nTouches integer # total count of diode touches
+---@field maxTouches integer # total number of touches necessary
 ---@field startCol integer
 ---@field startRow integer
 Room = {}
@@ -381,13 +382,12 @@ function Room.new(w, h)
     self.startCol = 0
     self.startRow = 0
     self.cells = {}
-    self.touches = {}
+    self.nTouches = 0
+    self.maxTouches = 3
     for row=1,h do
         self.cells[row] = {}
-        self.touches[row] = {}
         for col=1,w do
             self.cells[row][col] = 0
-            self.touches[row][col] = 0
         end
     end
     return self
@@ -413,10 +413,16 @@ function Room.fromMap(x, y, w, h)
             Inv(tileType ~= 0 or sprId == 0,
                 'room: only spr #0 is allowed to be empty. Got: ' .. ToS(sprId))
             room.cells[row][col] = tileType
-            room.touches[row][col] = 0
             if tileType == TileType.Start then
                 room.startCol = col
                 room.startRow = row
+            end
+            if tileType == TileType.Diode1 then
+                room.maxTouches = room.maxTouches + 1
+            elseif tileType == TileType.Diode2 then
+                room.maxTouches = room.maxTouches + 2
+            elseif tileType == TileType.Diode3 then
+                room.maxTouches = room.maxTouches + 3
             end
         end
     end
@@ -525,11 +531,11 @@ function Room:touch(col, row)
     local tileInfo = self:tileInfo(col, row)
     Inv(tileInfo.pass ~= TilePass.Block, "room: touched tile not passable")
     Inv(tileInfo.pass ~= TilePass.Die, "room: death should have happened first.")
-    self.touches[row][col] = self.touches[row][col] + 1
 
     if Lightable(ttype) then
         Inv(tileInfo.becomes ~= nil, "room: unknown diode type")
         self:setCell(col, row, tileInfo.becomes)
+        self.nTouches = self.nTouches + 1
     end
 end
 
@@ -538,8 +544,11 @@ SFX_MAX_VOL = 15
 SfxChannel = 3
 
 Sfx = {
-    DiodeOn = 48,
-    Step = 49,
+    DiodeOn = 51,
+    Step = 51,
+    Zap = 50,
+    TeleporterActive = 52,
+    Spawn = 53,
 }
 
 ---@type table<TileType, integer>
@@ -1183,6 +1192,7 @@ function State_InGame:startSpawning()
     self.phase = 'spawning'
     self.phaseTime = 0
     self.friend:playAnim(Anims.idleS)
+    sfx(Sfx.Spawn, 'C-6', 60, SfxChannel, SFX_MAX_VOL)
 end
 
 MOVE_SLIDE_DUR = 12
@@ -1241,10 +1251,10 @@ function State_InGame:tickPlaying()
 
         if Lightable(newTile) and not deadly then
             self.room:touch(self.friend.col, self.friend.row)
-            -- sfx(Sfx.DiodeOn, 'C-4', 60, SfxChannel, 4)
+            -- sfx(Sfx.DiodeOn, 'C-3', 60, SfxChannel, 4)
         elseif deadly then
             self:startDying()
-            -- sfx(zap)
+            sfx(Sfx.Zap, 'C-3', 60, SfxChannel, SFX_MAX_VOL)
         else
             -- sfx(Sfx.Step, 'C-4', 60, SfxChannel, SFX_MAX_VOL)
         end
@@ -1289,6 +1299,8 @@ function State_InGame:tick()
     self.phaseTime = self.phaseTime + 1
 end
 
+TELEPORT_POWER_BAR_WIDTH_PROP = 0.8
+
 function State_InGame:draw()
     local tlx, tly = ScreenCoords(1, 0)
     local roomPixW = self.room.w * TILE_W
@@ -1307,6 +1319,8 @@ function State_InGame:draw()
     for i=0, 15 do
         PalMapPoke(i, PAL_MAP_IDENTITY[i])
     end
+
+    -- TODO: status bar
 end
 
 ---@class State_GameOver : AppState
@@ -1562,12 +1576,20 @@ function TestRoomSetCellRefreshesWallNeighbors()
 end
 
 if RunTests then
+    Orig = {
+        sfx = sfx
+    }
+    -- stubs
+    sfx = function() end -- no sounds should play during test
+
     TestRoomSetCell()
     TestRoomTouch()
     TestSteppingOnActivatedDiodeStartsDeath()
     TestWallAutotileMasks()
     TestRoomSetCellRefreshesWallNeighbors()
     trace('unit tests passed')
+
+    sfx = Orig.sfx
 end
 
 -- <TILES>
@@ -1769,7 +1791,10 @@ end
 -- 035:9f508f407f408f408f50af70af70bf80bf90bf90af90afa09fa09f909f803f403f404f506f809f909fa09fa09fa06fa04fa03fa03fa03fa03fa05fa06600000f0f00
 -- 048:10003010403050306040705080608050a040b050c050e050f050f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000300000000000
 -- 049:030023003330434053507370739093a0b3d0d3f0e300f300f300f300f300f300f300f300f300f300f300f300f300f300f300f300f300f300f300f300310000000000
--- 050:52003200320022003200920092007200520022001200120032005200820072004200320012001200320062008200820072005200320032008200a200200000000000
+-- 050:2200220042007200920092008200320012002200820082007200320032007200420032001200120032006200820082007200520032003200820082002100000f0000
+-- 051:30f070c09090c060e030f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000200000000000
+-- 052:f020f020e020e000e000e000d040d040c040c000b000b000b040a04090408000800070006040604050404000300030002040104010400000000000005000005fcd00
+-- 053:1020102020202000200030003040404040404060506060606040704070408020802090209020a020a040b000b000b000c040c040d040d000e000e000580000e06d00
 -- </SFX>
 
 -- <PATTERNS>
