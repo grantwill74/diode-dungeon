@@ -333,11 +333,15 @@ TileGraphics = {
     [TileType.Wall]     = 169,   -- base tile: wall resolver will choose a variant
     [TileType.Floor]    = 161,
     [TileType.Start]    = 160,
-    [TileType.Exit]     = 128,   -- later, its tile will change when activated
+    [TileType.Exit]     = 128,   -- base, non-flashed state
     [TileType.Diode1]   = 82,
     [TileType.Diode2]   = 83,
     [TileType.Diode3]   = 84,
     [TileType.DiodeOn]  = 81,
+}
+
+TileGraphicsExtra = {
+    ExitFlash = 129,
 }
 
 NeighBits = {
@@ -498,6 +502,10 @@ function Room:neighbors(col, row, ofType)
     return bits
 end
 
+function Room:roomCoordsToWorld(col, row)
+    return col - 1 + self.tlx, row - 1 + self.tly
+end
+
 function Room:setCell(col, row, tileType)
     Inv(col >= 1 and col <= self.w, "room: column out of bounds")
     Inv(row >= 1 and row <= self.h, "room: row out of bounds")
@@ -506,6 +514,8 @@ function Room:setCell(col, row, tileType)
     self.cells[row][col] = tileType
     ---@type integer|nil
     local spr = nil
+
+    local worldX, worldY = self:roomCoordsToWorld(col, row)
 
     if tileType == TileType.Wall then
         local neigh = self:neighbors(col, row, TileType.Wall)
@@ -516,7 +526,7 @@ function Room:setCell(col, row, tileType)
                 local neighborsBits = self:neighbors(col + off.col, row + off.row, TileType.Wall)
                 neighborsBits = neighborsBits | off.oppBits
                 local neighSpr = WallGraphics[neighborsBits]
-                mset(col - 1 + self.tlx + off.col, row - 1 + self.tly + off.row, neighSpr)
+                mset(worldX + off.col, worldY + off.row, neighSpr)
             end
             ::continue::
         end
@@ -531,7 +541,8 @@ function Room:setCell(col, row, tileType)
                 -- neighborsBits = neighborsBits ~ off.oppBits
                 -- commented out: the bits are already right from self:neighbors
                 local neighSpr = WallGraphics[neighborsBits]
-                mset(col - 1 + self.tlx + off.col, row - 1 + self.tly + off.row, neighSpr)
+                local neighWorldX, neighWorldY = self:roomCoordsToWorld(col + off.col, row + off.row)
+                mset(neighWorldX, neighWorldY, neighSpr)
             end
             ::continue::
         end
@@ -542,7 +553,7 @@ function Room:setCell(col, row, tileType)
 
     Inv(spr ~= nil, 'room: unknown tile type')
     spr = spr --[[@as integer]]
-    mset(col - 1 + self.tlx, row - 1 + self.tly, spr)
+    mset(worldX, worldY, spr)
 end
 
 function Room:touch(col, row)
@@ -1291,9 +1302,12 @@ function State_InGame:tickPlaying()
 
     if self.teleporterActiveTime then 
         self.teleporterActiveTime = (self.teleporterActiveTime + 1) % TELEPORTER_ACTIVE_PHASE
+        local exitWorldCol, exitWorldRow = self.room:roomCoordsToWorld(self.room.exitCol, self.room.exitRow)
 
         if self.teleporterActiveTime == TELEPORTER_ACTIVE_LO_TIME then
-            -- mset for teleporter sprite
+            mset(exitWorldCol, exitWorldRow, TileGraphicsExtra.ExitFlash)
+        elseif self.teleporterActiveTime == 0 then
+            mset(exitWorldCol, exitWorldRow, TileGraphics[TileType.Exit])
         end
     end
 end
