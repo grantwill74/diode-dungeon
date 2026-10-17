@@ -1158,6 +1158,7 @@ function State_InGame.new()
     self.phase = 'playing'
     -- self.friend:playAnim(Anims.walkN)
     self:resetRoom()
+    self:startSpawning()
 
     return self
 end
@@ -1329,12 +1330,15 @@ function State_InGame:startPlaying()
         self.phase = 'playing'
 end
 
+
+SPAWNING_PAL_SWAP_PHASE = 5
+
 function State_InGame:tickSpawning()
     self.friend.col = self.room.startCol
     self.friend.row = self.room.startRow
-    --if self.phaseTime >= SPAWN_TIME then
+    if self.phaseTime >= SPAWN_TIME then
         self:startPlaying()
-    --end
+    end
 end
 
 function State_InGame:tick()
@@ -1397,11 +1401,24 @@ function State_InGame:draw()
     local sy = (SCRN_H_px - roomPixH - STATUS_H) / 2
     map(tlx, tly, self.room.w, self.room.h, sx, sy)
 
-    if self.phase == 'dying' and self.phaseTime % DYING_PAL_SWAP_PHASE == 0 then
+    if  self.phase == 'dying' and self.phaseTime % DYING_PAL_SWAP_PHASE == 0 or
+        self.phase == 'spawning' and self.phaseTime % SPAWNING_PAL_SWAP_PHASE == 0
+    then
         for i=0, 15 do
             PalMapPoke(i, PAL_MAP_SHOCKING[i])
         end
     end
+
+    if self.phase == 'spawning' then
+        local spawnOffY = 0
+        for _, frame in ipairs(self.friend.anim.anim.bases) do
+            spawnOffY = math.max(spawnOffY, frame.offy)
+        end
+        spawnOffY = spawnOffY + TILE_H
+
+        -- TODO finish 
+    end
+
     self.friend:draw(sx, sy)
 
     for i=0, 15 do
