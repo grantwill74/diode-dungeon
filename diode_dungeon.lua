@@ -318,6 +318,8 @@ end
 ---@field maxTouches integer # total number of touches necessary
 ---@field startCol integer
 ---@field startRow integer
+---@field exitCol integer
+---@field exitRow integer
 Room = {}
 
 ROOM_MAX_WIDTH = SCRN_W_tl
@@ -381,6 +383,8 @@ function Room.new(w, h)
     self.tly = 0
     self.startCol = 0
     self.startRow = 0
+    self.exitCol = -1
+    self.exitRow = -1
     self.cells = {}
     self.nTouches = 0
     self.maxTouches = 0
@@ -416,6 +420,10 @@ function Room.fromMap(x, y, w, h)
             if tileType == TileType.Start then
                 room.startCol = col
                 room.startRow = row
+            end
+            if tileType == TileType.Exit then
+                room.exitCol = col
+                room.exitRow = row
             end
             if tileType == TileType.Diode1 then
                 room.maxTouches = room.maxTouches + 1
@@ -1115,7 +1123,7 @@ end
 ---@field friend Entity
 ---@field phase Phase
 ---@field phaseTime integer
----@field teleporterActive boolean
+---@field teleporterActiveTime integer|nil
 State_InGame = setmetatable({}, {__index = AppState})
 
 STATUS_H = TILE_H
@@ -1150,7 +1158,7 @@ function State_InGame:resetRoom()
     self.room:render(tlx, tly)
     self.friend = Entity.new(self.room.startCol, self.room.startRow, 1)
     self.phaseTime = 0
-    self.teleporterActive = false
+    self.teleporterActiveTime = nil
 end
 
 function State_InGame:enter()
@@ -1274,10 +1282,18 @@ function State_InGame:tickPlaying()
             -- sfx(Sfx.Step, 'C-4', 60, SfxChannel, SFX_MAX_VOL)
         end
 
-        if not self.teleporterActive and self.room.nTouches >= self.room.maxTouches then
+        if not self.teleporterActiveTime and self.room.nTouches >= self.room.maxTouches then
             sfx(Sfx.TeleporterActive, 'C-5', 120, SfxChannel, SFX_MAX_VOL)
-            self.teleporterActive = true
+            self.teleporterActiveTime = 0
             self.room:makeTilesSafe()
+        end
+    end
+
+    if self.teleporterActiveTime then
+        self.teleporterActiveTime = (self.teleporterActiveTime + 1) % TELEPORTER_ACTIVE_PHASE
+
+        if self.teleporterActiveTime == TELEPORTER_ACTIVE_LO_TIME then
+            -- mset for teleporter sprite
         end
     end
 end
@@ -1322,15 +1338,41 @@ end
 TELEPORT_POWER_BAR_WIDTH_PROP = 0.8
 TELEPORT_POWER_BAR_HEIGHT = TILE_H - 2
 TELEPORT_POWER_BAR_Y = SCRN_H_px - TILE_H + (TILE_H - TELEPORT_POWER_BAR_HEIGHT) / 2
+TELEPORT_POWER_BAR_WIDTH = SCRN_W_px * TELEPORT_POWER_BAR_WIDTH_PROP
+TELEPORT_POWER_BAR_X = (SCRN_W_px - TELEPORT_POWER_BAR_WIDTH) / 2
+
+TELEPORTER_ACTIVE_PHASE = 30
+TELEPORTER_ACTIVE_LO_COLOR = Pal.Lime
+TELEPORTER_ACTIVE_HI_COLOR = Pal.LtGray
+TELEPORTER_ACTIVE_LO_TIME = TELEPORTER_ACTIVE_PHASE >> 1
+TELEPORTER_ACTIVE_TEXT = 'TELEPORTER ACTIVE!'
+TELEPORTER_ACTIVE_TEXT_W = print(TELEPORTER_ACTIVE_TEXT, SCRN_W_px, SCRN_H_px)
+TELEPORTER_ACTIVE_POS_Y = TELEPORT_POWER_BAR_Y
+TELEPORTER_ACTIVE_POS_X = TELEPORT_POWER_BAR_X +
+    (TELEPORT_POWER_BAR_WIDTH - TELEPORTER_ACTIVE_TEXT_W) / 2
 
 ---@param percentFull number
-function DrawStatusBar(percentFull)
-    local barWidth = SCRN_W_px * TELEPORT_POWER_BAR_WIDTH_PROP
-    local barX = (SCRN_W_px - barWidth) / 2
-    local barY = TELEPORT_POWER_BAR_Y
-
-    rect(barX, barY, barWidth, TELEPORT_POWER_BAR_HEIGHT, Pal.Gray)
-    rect(barX + 1, barY + 1, (barWidth - 1) * percentFull, TELEPORT_POWER_BAR_HEIGHT - 2, Pal.Green)
+function State_InGame:drawStatusBar(percentFull)
+    if self.teleporterActiveTime then
+        local loCycle = self.teleporterActiveTime < TELEPORTER_ACTIVE_LO_TIME
+        local teleporterActiveTextColor = loCycle and TELEPORTER_ACTIVE_LO_COLOR or TELEPORTER_ACTIVE_HI_COLOR
+        print(TELEPORTER_ACTIVE_TEXT, TELEPORTER_ACTIVE_POS_X, TELEPORTER_ACTIVE_POS_Y, teleporterActiveTextColor)
+    else
+        rect(
+            TELEPORT_POWER_BAR_X,
+            TELEPORT_POWER_BAR_Y,
+            TELEPORT_POWER_BAR_WIDTH,
+            TELEPORT_POWER_BAR_HEIGHT,
+            Pal.Gray
+        )
+        rect(
+            TELEPORT_POWER_BAR_X + 1,
+            TELEPORT_POWER_BAR_Y + 1,
+            (TELEPORT_POWER_BAR_WIDTH - 1) * percentFull,
+            TELEPORT_POWER_BAR_HEIGHT - 2,
+            Pal.Green
+        )
+    end
 end
 
 function State_InGame:draw()
@@ -1352,7 +1394,7 @@ function State_InGame:draw()
         PalMapPoke(i, PAL_MAP_IDENTITY[i])
     end
 
-    DrawStatusBar(self.room.nTouches / self.room.maxTouches)
+    self:drawStatusBar(self.room.nTouches / self.room.maxTouches)
 end
 
 ---@class State_GameOver : AppState
