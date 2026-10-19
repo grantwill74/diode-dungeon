@@ -1140,7 +1140,7 @@ function State_MainMenu:draw()
     print(self.titleText.text, x, y, Pal.White)
 end
 
----@alias Phase 'playing'|'dying'|'spawning'
+---@alias Phase 'playing'|'dying'|'spawning'|'leaving'
 
 ---@class State_InGame : AppState
 ---@field room Room
@@ -1240,6 +1240,8 @@ function State_InGame:startSpawning()
     self.phase = 'spawning'
     self.phaseTime = 0
     self.friend:playAnim(Anims.idleS)
+    self.friend.col = self.room.startCol
+    self.friend.row = self.room.startRow
     sfx(Sfx.Spawn, 'C-6', 60, SfxChannel, SFX_MAX_VOL)
 end
 
@@ -1346,12 +1348,15 @@ end
 
 SPAWNING_PAL_SWAP_PHASE = 5
 
+
 function State_InGame:tickSpawning()
-    self.friend.col = self.room.startCol
-    self.friend.row = self.room.startRow
     if self.phaseTime >= SPAWN_TIME then
         self:startPlaying()
     end
+end
+
+function State_InGame:tickLeaving()
+    
 end
 
 function State_InGame:tick()
@@ -1359,8 +1364,10 @@ function State_InGame:tick()
         self:tickPlaying()
     elseif self.phase == 'dying' then
         self:tickDying()
-    else
+    elseif self.phase == 'spawning' then
         self:tickSpawning()
+    elseif self.phase == 'leaving' then
+        self:tickLeaving()
     end
 
     self.phaseTime = self.phaseTime + 1
