@@ -1046,12 +1046,8 @@ function Entity:cancelSlide()
     self.slide = nil
 end
 
----@param sx number
----@param sy number
-function Entity:draw(sx, sy)
-    if not self.anim then return end
-    local frameData = self.anim:currentFrameData()
-
+---@return number, number
+function Entity:rowCol()
     local col, row
     if self.slide then
         col, row = self.slide:pos()
@@ -1059,8 +1055,25 @@ function Entity:draw(sx, sy)
         col, row = self.col, self.row
     end
 
-    local entX = sx + (1 - self.w) * TILE_W / 2 + (col - 1) * TILE_W
-    local entY = sy - self.w * TILE_H / 2 + (row) * TILE_H
+    return col, row
+end
+
+---@return number, number
+function Entity:baseTopLeftScreenCoords(sx, sy)
+    local col, row = self:rowCol()
+    local x = sx + (1 - self.w) * TILE_W / 2 + (col - 1) * TILE_W
+    local y = sy - self.w * TILE_H / 2 + row * TILE_H
+    return x, y
+end
+
+---@param sx number
+---@param sy number
+function Entity:draw(sx, sy)
+    if not self.anim then return end
+    local frameData = self.anim:currentFrameData()
+
+    local col, row = self:rowCol()
+    local entX, entY = self:baseTopLeftScreenCoords(sx, sy)
 
     for _, base in pairs(frameData.bases) do
         spr(
@@ -1411,15 +1424,20 @@ function State_InGame:draw()
 
     if self.phase == 'spawning' then
         local spawnOffY = 0
-        for _, frame in ipairs(self.friend.anim.anim.bases) do
+        for _, frame in pairs(self.friend.anim.anim.bases) do
             spawnOffY = math.max(spawnOffY, frame.offy)
         end
-        spawnOffY = spawnOffY + TILE_H
-
-        -- TODO finish 
+        local entBaseX, entBaseY = self.friend:baseTopLeftScreenCoords(sx, sy)
+        local spawnAmount = self.phaseTime / SPAWN_TIME
+        local spawnH = spawnOffY * spawnAmount
+        clip(entBaseX, entBaseY - spawnOffY, self.friend.w * TILE_W, spawnH)
     end
 
     self.friend:draw(sx, sy)
+
+    if self.phase == 'spawning' then
+        clip()
+    end
 
     for i=0, 15 do
         PalMapPoke(i, PAL_MAP_IDENTITY[i])
