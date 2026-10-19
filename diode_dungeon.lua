@@ -581,6 +581,7 @@ Sfx = {
     Zap = 50,
     TeleporterActive = 52,
     Spawn = 53,
+    Leave = 54,
 }
 
 ---@type table<TileType, integer>
@@ -1245,6 +1246,12 @@ function State_InGame:startSpawning()
     sfx(Sfx.Spawn, 'C-6', 60, SfxChannel, SFX_MAX_VOL)
 end
 
+function State_InGame:startLeaving()
+    self.phase = 'leaving'
+    self.phaseTime = 0
+    self.friend:playAnim(Anims.idleS)
+end
+
 MOVE_SLIDE_DUR = 12
 
 ---@return number, number # col, row
@@ -1368,6 +1375,8 @@ function State_InGame:tick()
         self:tickSpawning()
     elseif self.phase == 'leaving' then
         self:tickLeaving()
+    else
+        error('Unknown phase: ' .. tostring(self.phase))
     end
 
     self.phaseTime = self.phaseTime + 1
@@ -1925,6 +1934,7 @@ end
 -- 051:30f070c09090c060e030f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000200000000000
 -- 052:f020f020e020e000e000e000d040d040c040c000b000b000b040a04090408000800070006040604050404000300030002040104010400000000000005000005fcd00
 -- 053:1020102020202000200030003040404040404060506060606040704070408020802090209020a020a040b000b000b000c040c040d040d000e000e000580000e06d00
+-- 054:1020102020202000200030003040404040404020502060206040704070408060806090609020a020a040b000b000b000c040c040d040d000e000e000500000e06d00
 -- </SFX>
 
 -- <PATTERNS>
