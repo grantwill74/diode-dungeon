@@ -1363,7 +1363,7 @@ function State_InGame:tickSpawning()
 end
 
 function State_InGame:tickLeaving()
-    
+    -- check for exit state
 end
 
 function State_InGame:tick()
@@ -1438,7 +1438,7 @@ function State_InGame:draw()
         end
     end
 
-    if self.phase == 'spawning' then
+    if self.phase == 'spawning' or self.phase == 'leaving' then
         local spawnOffY = 0
         for _, frame in pairs(self.friend.anim.anim.bases) do
             spawnOffY = math.max(spawnOffY, frame.offy)
@@ -1446,8 +1446,11 @@ function State_InGame:draw()
         local entBaseX, entBaseY = self.friend:baseTopLeftScreenCoords(sx, sy)
         local spawnAmount = self.phaseTime / SPAWN_TIME
         local spawnH = spawnOffY * spawnAmount
-        clip(entBaseX, entBaseY - spawnOffY, self.friend.w * TILE_W, spawnH)
+        local spawnY = self.phase == 'spawning' and entBaseY - spawnOffY or entBaseY - spawnOffY + spawnH
+        clip(entBaseX, spawnY, self.friend.w * TILE_W, spawnH)
     end
+
+    -- TODO: add startLeaving trigger to active teleporter.
 
     self.friend:draw(sx, sy)
 
