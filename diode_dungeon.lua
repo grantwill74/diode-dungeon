@@ -1322,7 +1322,7 @@ function State_InGame:tickPlaying()
             self.teleporterActiveTime = 0
             self.room:makeTilesSafe()
         elseif self.teleporterActiveTime and newTile == TileType.Exit then
-            sfx(Sfx.TeleporterUsed, 'C-5', 120, SfxChannel, SFX_MAX_VOL)
+            sfx(Sfx.Leave, 'C-5', 120, SfxChannel, SFX_MAX_VOL)
             self:startLeaving()
         end
     end
@@ -1350,6 +1350,7 @@ function State_InGame:tickDying()
 end
 
 SPAWN_TIME = 30
+LEAVE_TIME = 60
 
 function State_InGame:startPlaying()
         self:resetRoom()
@@ -1448,17 +1449,17 @@ function State_InGame:draw()
             spawnOffY = math.max(spawnOffY, frame.offy)
         end
         local entBaseX, entBaseY = self.friend:baseTopLeftScreenCoords(sx, sy)
-        local spawnAmount = self.phaseTime / SPAWN_TIME
+        local time = self.phase == 'spawning' and SPAWN_TIME or LEAVE_TIME
+        local spawnAmount = self.phaseTime / time
         local spawnH = spawnOffY * spawnAmount
         local spawnY = self.phase == 'spawning' and entBaseY - spawnOffY or entBaseY - spawnOffY + spawnH
+        -- TODO: figure out why this is wrong
         clip(entBaseX, spawnY, self.friend.w * TILE_W, spawnH)
     end
 
-    -- TODO: add startLeaving trigger to active teleporter.
-
     self.friend:draw(sx, sy)
 
-    if self.phase == 'spawning' then
+    if self.phase == 'spawning' or self.phase == 'leaving' then
         clip()
     end
 
