@@ -917,6 +917,45 @@ Anims = {
             {},
         },
         5
+    ),
+    leaveWarp = Anim.new(
+        'leaveWarp',
+        {
+            hi = {
+                sprId = 448,
+                offx = 0,
+                offy = 8,
+                chroma = 0,
+            },
+            lo = {
+                sprId = 464,
+                offx = 0,
+                offy = 0,
+                chroma = 0
+            }
+        },
+        {
+            {},
+            {
+                set = {
+                    hi = {sprId = 449},
+                    lo = {sprId = 465}
+                }
+            },
+            {
+                set = {
+                    hi = {sprId = 450},
+                    lo = {sprId = 466}
+                }
+            },
+            {
+                set = {
+                    hi = {sprId = 451},
+                    lo = {sprId = 467}
+                }
+            }
+        },
+        5
     )
 }
 
@@ -1150,6 +1189,7 @@ end
 ---@field phase Phase
 ---@field phaseTime integer
 ---@field teleporterActiveTime integer|nil
+---@field teleporterWarp Entity
 State_InGame = setmetatable({}, {__index = AppState})
 
 STATUS_H = TILE_H
@@ -1187,6 +1227,7 @@ function State_InGame:resetRoom()
     self.friend = Entity.new(self.room.startCol, self.room.startRow, 1)
     self.phaseTime = 0
     self.teleporterActiveTime = nil
+    self.teleporterWarp = Entity.new(self.room.exitCol, self.room.exitRow, 1)
 end
 
 function State_InGame:enter()
@@ -1322,6 +1363,8 @@ function State_InGame:tickPlaying()
             sfx(Sfx.TeleporterActive, 'C-5', 120, SfxChannel, SFX_MAX_VOL)
             self.teleporterActiveTime = 0
             self.room:makeTilesSafe()
+            -- TODO: fix so it doesn't crash during testing
+            -- self.teleporterWarp:playAnim(Anims.leaveWarp)
         elseif self.teleporterActiveTime and newTile == TileType.Exit then
             sfx(Sfx.Leave, 'C-5', 120, SfxChannel, SFX_MAX_VOL)
             self:startLeaving()
@@ -1369,7 +1412,7 @@ function State_InGame:tickSpawning()
 end
 
 function State_InGame:tickLeaving()
-    
+    self.teleporterWarp:tick()
 end
 
 function State_InGame:tick()
@@ -1442,6 +1485,10 @@ function State_InGame:draw()
         for i=0, 15 do
             PalMapPoke(i, PAL_MAP_SHOCKING[i])
         end
+    end
+
+    if self.phase == 'leaving' then
+        self.teleporterWarp:draw(self.room.exitCol, self.room.exitRow)
     end
 
     if self.phase == 'spawning' or self.phase == 'leaving' then
@@ -1887,6 +1934,14 @@ end
 -- 164:0000000000000ddd0dddddddeedddddceeeeddcceeeedd9c0eeeee9c0000eec0
 -- 177:000000000edaade0e0eaae0eefeddefefde00edf0ee00ee00ff00ff00ff00ff0
 -- 181:000000000ed88de0e0e88e0eefeddefeff0ee0ff0fe00ef00ff00ff000000000
+-- 192:0000006000600000006000000000000000006000000060000600000006000060
+-- 193:0060000000000000000060000000600006000000060000600000006000060000
+-- 194:0000600000006000060000000600006000000060000600000006000000000000
+-- 195:0600000006000060000000600006000000060000000000000000600006006000
+-- 208:0000006000060000000600000000000000006000060060000600000000000060
+-- 209:0006000000000000000060000600600006000000000000600000006000600000
+-- 210:0000600006006000060000000000006000000060006000000060000000000000
+-- 211:0600000000000060000000600060000000600000000000000000600000006000
 -- </SPRITES>
 
 -- <MAP>
