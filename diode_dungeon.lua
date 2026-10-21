@@ -1059,6 +1059,8 @@ function Entity:rowCol()
     return col, row
 end
 
+---@param sx number # screenX
+---@param sy number # screenY
 ---@return number, number
 function Entity:baseTopLeftScreenCoords(sx, sy)
     local col, row = self:rowCol()
@@ -1073,7 +1075,6 @@ function Entity:draw(sx, sy)
     if not self.anim then return end
     local frameData = self.anim:currentFrameData()
 
-    local col, row = self:rowCol()
     local entX, entY = self:baseTopLeftScreenCoords(sx, sy)
 
     for _, base in pairs(frameData.bases) do
@@ -1451,9 +1452,10 @@ function State_InGame:draw()
         local entBaseX, entBaseY = self.friend:baseTopLeftScreenCoords(sx, sy)
         local time = self.phase == 'spawning' and SPAWN_TIME or LEAVE_TIME
         local spawnAmount = self.phaseTime / time
+        spawnAmount = self.phase == 'spawning' and spawnAmount or (1 - spawnAmount)
         local spawnH = spawnOffY * spawnAmount
-        local spawnY = self.phase == 'spawning' and entBaseY - spawnOffY or entBaseY - spawnOffY + spawnH
-        -- TODO: figure out why this is wrong
+        local spawnY = self.phase == 'spawning' and (entBaseY - spawnOffY) or (entBaseY - spawnOffY)
+        
         clip(entBaseX, spawnY, self.friend.w * TILE_W, spawnH)
     end
 
