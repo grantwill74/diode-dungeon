@@ -924,13 +924,13 @@ Anims = {
             hi = {
                 sprId = 448,
                 offx = 0,
-                offy = 8,
+                offy = 16,
                 chroma = 0,
             },
             lo = {
                 sprId = 464,
                 offx = 0,
-                offy = 0,
+                offy = 8,
                 chroma = 0
             }
         },
@@ -1363,8 +1363,7 @@ function State_InGame:tickPlaying()
             sfx(Sfx.TeleporterActive, 'C-5', 120, SfxChannel, SFX_MAX_VOL)
             self.teleporterActiveTime = 0
             self.room:makeTilesSafe()
-            -- TODO: fix so it doesn't crash during testing
-            -- self.teleporterWarp:playAnim(Anims.leaveWarp)
+            self.teleporterWarp:playAnim(Anims.leaveWarp)
         elseif self.teleporterActiveTime and newTile == TileType.Exit then
             sfx(Sfx.Leave, 'C-5', 120, SfxChannel, SFX_MAX_VOL)
             self:startLeaving()
@@ -1488,7 +1487,7 @@ function State_InGame:draw()
     end
 
     if self.phase == 'leaving' then
-        self.teleporterWarp:draw(self.room.exitCol, self.room.exitRow)
+        self.teleporterWarp:draw(sx, sy)
     end
 
     if self.phase == 'spawning' or self.phase == 'leaving' then
@@ -1643,16 +1642,16 @@ end
 
 function TestSteppingOnActivatedDiodeStartsDeath()
     local mapCol, mapRow = 0, 0
+    -- constructor renders its own room at map (0,0), so the test room must render after it
+    local state = State_InGame.new()
     local room = Room.new(2, 1)
     room:render(mapCol, mapRow)
     room:setCell(2, 1, TileType.DiodeOn)
 
-    local state = setmetatable({
-        room = room,
-        friend = Entity.new(1, 1, 1),
-        phase = 'playing',
-        phaseTime = 0,
-    }, {__index = State_InGame})
+    state.room = room
+    state.friend = Entity.new(1, 1, 1)
+    state.phase = 'playing'
+    state.phaseTime = 0
     state.friend:startSlide(2, 1, 1)
     state:tickPlaying()
 
