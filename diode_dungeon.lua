@@ -1181,7 +1181,7 @@ function State_MainMenu:draw()
     print(self.titleText.text, x, y, Pal.White)
 end
 
----@alias Phase 'playing'|'dying'|'spawning'|'leaving'
+---@alias Phase 'playing'|'dying'|'spawning'|'leaving'|'debrief'
 
 ---@class State_InGame : AppState
 ---@field room Room
@@ -1295,8 +1295,77 @@ function State_InGame:startLeaving()
     self.friend:playAnim(Anims.idleS)
 end
 
+---@class NineSquare
+---@field nw integer
+---@field n integer
+---@field ne integer
+---@field e integer
+---@field se integer
+---@field s integer
+---@field sw integer
+---@field w integer
+---@field center integer
+
+---@type NineSquare
+MenuNineSquare = {
+    nw = 134,
+    n = 135,
+    ne = 136,
+    e = 152,
+    se = 168,
+    s = 167,
+    sw = 166,
+    w = 150,
+    center = 151
+}
+
+---@param tx number
+---@param ty number
+---@param clientCols number
+---@param clientRows number
+---@param ninesquare NineSquare
+---@return nil
+function RenderNinequareRect(tx, ty, clientCols, clientRows, ninesquare)
+    mset(tx, ty, ninesquare.nw)
+    mset(tx + clientCols + 1, ty, ninesquare.ne)
+    mset(tx, ty + clientRows + 1, ninesquare.sw)
+    mset(tx + clientCols + 1, ty + clientRows + 1, ninesquare.se)
+
+    for col=tx + 1, tx + clientCols do
+        mset(col, ty, ninesquare.n)
+        mset(col, ty + clientRows + 1, ninesquare.s)
+    end
+    for row=ty + 1, ty + clientRows do
+        mset(tx, row, ninesquare.w)
+        mset(tx + clientCols + 1, row, ninesquare.e)
+    end
+
+    for row = ty + 1, ty + clientRows do
+        for col = tx + 1, tx + clientCols do
+            mset(col, row, ninesquare.center)
+        end
+    end
+end
+
+-- Draw directly over top left screen. Remember: use this screen for 
+-- menus and status, etc.
+DEBRIEF_TX = 0
+DEBRIEF_TY = 0
+DEBRIEF_CLIENT_W = 10
+DEBRIEF_CLIENT_H = 5
+DEBRIEF_W = DEBRIEF_CLIENT_W + 2
+DEBRIEF_H = DEBRIEF_CLIENT_H + 2
+DEBRIEF_SX = SCRN_W_px - DEBRIEF_W * TILE_W
+DEBRIEF_SY = SCRN_H_px - DEBRIEF_H * TILE_H
+
 function State_InGame:startDebrief()
-    -- TODO
+    RenderNinequareRect(
+        DEBRIEF_TX, DEBRIEF_TY,
+        DEBRIEF_CLIENT_W, DEBRIEF_CLIENT_H,
+        MenuNineSquare
+    )
+
+    self.phase = 'debrief'
 end
 
 MOVE_SLIDE_DUR = 12
@@ -1416,6 +1485,14 @@ end
 
 function State_InGame:tickLeaving()
     self.teleporterWarp:tick()
+
+    if self.phaseTime >= LEAVE_TIME then
+        self:startDebrief()
+    end
+end
+
+function State_InGame:tickDebrief()
+
 end
 
 function State_InGame:tick()
@@ -1427,6 +1504,8 @@ function State_InGame:tick()
         self:tickSpawning()
     elseif self.phase == 'leaving' then
         self:tickLeaving()
+    elseif self.phase == 'debrief' then
+        self:tickDebrief()
     else
         error('Unknown phase: ' .. tostring(self.phase))
     end
@@ -1482,6 +1561,12 @@ function State_InGame:draw()
     local sy = (SCRN_H_px - roomPixH - STATUS_H) / 2
     map(tlx, tly, self.room.w, self.room.h, sx, sy)
 
+    if self.phase == 'debrief' then
+        -- just draw the map, which will include the debrief window
+        map(DEBRIEF_TX, DEBRIEF_TY, DEBRIEF_W, DEBRIEF_H, DEBRIEF_SX, DEBRIEF_SY)
+        return
+    end
+
     if  self.phase == 'dying' and self.phaseTime % DYING_PAL_SWAP_PHASE == 0 or
         self.phase == 'spawning' and self.phaseTime % SPAWNING_PAL_SWAP_PHASE == 0
     then
@@ -1505,7 +1590,7 @@ function State_InGame:draw()
         spawnAmount = self.phase == 'spawning' and spawnAmount or (1 - spawnAmount)
         local spawnH = spawnOffY * spawnAmount
         local spawnY = self.phase == 'spawning' and (entBaseY - spawnOffY) or (entBaseY - spawnOffY)
-        
+
         clip(entBaseX, spawnY, self.friend.w * TILE_W, spawnH)
     end
 
@@ -1852,6 +1937,9 @@ end
 -- 129:0000000005555550055555500555555005555550055555500777777000000000
 -- 131:00000000000000000cccccc00cc44cc00cc44cc00cccccc00cccccc000000000
 -- 132:00000000000000000dd44dd00dd44dd004444440044444400dd44dd000000000
+-- 134:0000000000dddddd0ddddddd0dd000000dd00eee0dd0e0000dd0e0000dd0e000
+-- 135:00000000dddddddddddddddd00000000eeeeeeee000000000000000000000000
+-- 136:00000000dddddd00ddddddd000000dd0eee00dd0000e0dd0000e0dd0000e0dd0
 -- 140:0888888088888888888998888899998888999988889999888999999899999999
 -- 142:0888888089888898889999888899998888999988889999888988889808888880
 -- 143:8888888888888888999999999999999999999999999999999999999999999999
@@ -1859,6 +1947,8 @@ end
 -- 145:0000000000000000055555500555555005555550055555500555555000000000
 -- 147:000000000cccccc00cc44cc00cc44cc00cccccc00cccccc00888888000000000
 -- 148:000000000cc44cc00cc44cc004444440044444400cc44cc00883388000000000
+-- 150:0dd0e0000dd0e0000dd0e0000dd0e0000dd0e0000dd0e0000dd0e0000dd0e000
+-- 152:000e0dd0000e0dd0000e0dd0000e0dd0000e0dd0000e0dd0000e0dd0000e0dd0
 -- 155:0888888988888899888999998899999988999999888999998888889908888889
 -- 156:9999999999999999999999999999999999999999999999999999999999999999
 -- 157:9888888099888888999998889999998899999988999998889988888898888880
@@ -1867,6 +1957,9 @@ end
 -- 160:0000000007d7d7d00d7d7d7007d7d7d00d7d7d7007d7d7d00ffffff000000000
 -- 161:0000000009988990088998800998899008899880099889900ffffff000000000
 -- 164:00000000000000000cc44cc00cc44cc004444440044444400cc44cc000000000
+-- 166:0dd0e0000dd0e0000dd0e0000dd00eee0dd000000ddddddd00dddddd00000000
+-- 167:000000000000000000000000eeeeeeee00000000dddddddddddddddd00000000
+-- 168:000e0dd0000e0dd0000e0dd0eee00dd000000dd0ddddddd0dddddd0000000000
 -- 169:9988998899889988889988998899889999889988998899888899889988998899
 -- 172:8999999889999998889999888899998888999988888998888888888808888880
 -- 174:8899998888999988889999888899998888999988889999888899998888999988
