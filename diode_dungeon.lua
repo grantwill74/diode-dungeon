@@ -102,19 +102,6 @@ end
 
 ---@alias SpriteId integer
 
----returns which graphic to use for a diode. only to be called on diodes.
----@param tType TileType
----@param nSteps integer
----@param standingOn boolean
----@return SpriteId
-function DiodeGraphic(tType, nSteps, standingOn)
-    assert(TileType.DiodeOn <= tType and tType <= TileType.Diode3,
-        "DiodeGraphic called on non-diode tile")
-
-    -- todo
-    return -1
-end
-
 --- Static Data
 Tic = 0 -- global tick counter (local counters stored in states that need them)
 
@@ -1349,14 +1336,13 @@ end
 
 -- Draw directly over top left screen. Remember: use this screen for 
 -- menus and status, etc.
-DEBRIEF_TX = 0
-DEBRIEF_TY = 0
-DEBRIEF_CLIENT_W = 10
+DEBRIEF_CLIENT_W = 20
 DEBRIEF_CLIENT_H = 5
 DEBRIEF_W = DEBRIEF_CLIENT_W + 2
 DEBRIEF_H = DEBRIEF_CLIENT_H + 2
-DEBRIEF_SX = SCRN_W_px - DEBRIEF_W * TILE_W
-DEBRIEF_SY = SCRN_H_px - DEBRIEF_H * TILE_H
+DEBRIEF_TX, DEBRIEF_TY = ScreenCoords(7, 7) -- use bottom right screen for it
+DEBRIEF_SX = (SCRN_W_px - DEBRIEF_W * TILE_W) / 2
+DEBRIEF_SY = (SCRN_H_px - DEBRIEF_H * TILE_H) / 2
 
 function State_InGame:startDebrief()
     RenderNinequareRect(
@@ -1562,7 +1548,6 @@ function State_InGame:draw()
     map(tlx, tly, self.room.w, self.room.h, sx, sy)
 
     if self.phase == 'debrief' then
-        -- just draw the map, which will include the debrief window
         map(DEBRIEF_TX, DEBRIEF_TY, DEBRIEF_W, DEBRIEF_H, DEBRIEF_SX, DEBRIEF_SY)
         return
     end
