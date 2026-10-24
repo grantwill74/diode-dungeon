@@ -563,6 +563,28 @@ function Room:touch(col, row)
     end
 end
 
+---Information needed to retrieve a room from the map
+---@class MapRoomInfo
+---@field pageNo integer
+---@field screenCol integer
+---@field screenRow integer
+---@field name string
+
+---Information needed to procedurally generate a room
+---@class ProcRoomInfo
+---@field seed string
+
+
+--- A level is a collection of rooms played in series
+---@class Level
+---@field name string
+---@field rooms (ProcRoomInfo|MapRoomInfo)[]
+
+MapRooms = {
+    {name='Entryway', screenCol=1, screenRow=0, pageNo=0},
+    {name='Spiral', screenCol=2, screenRow=0, pageNo=0}
+}
+
 
 SFX_MAX_VOL = 15
 SfxChannel = 3
