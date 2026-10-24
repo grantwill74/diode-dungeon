@@ -302,6 +302,7 @@ end
 ---@field tly integer   # top left row of the room in the map
 ---@field cells TileType[][]
 ---@field nTouches integer # total count of diode touches
+---@field nDiodes integer  # total count of diodes
 ---@field maxTouches integer # total number of touches necessary
 ---@field startCol integer
 ---@field startRow integer
@@ -379,6 +380,7 @@ function Room.new(w, h)
     self.cells = {}
     self.nTouches = 0
     self.maxTouches = 0
+    self.nDiodes = 0
     for row=1,h do
         self.cells[row] = {}
         for col=1,w do
@@ -418,10 +420,13 @@ function Room.fromMap(x, y, w, h)
             end
             if tileType == TileType.Diode1 then
                 room.maxTouches = room.maxTouches + 1
+                room.nDiodes = room.nDiodes + 1
             elseif tileType == TileType.Diode2 then
                 room.maxTouches = room.maxTouches + 2
+                room.nDiodes = room.nDiodes + 1
             elseif tileType == TileType.Diode3 then
                 room.maxTouches = room.maxTouches + 3
+                room.nDiodes = room.nDiodes + 1
             end
         end
     end
@@ -1175,6 +1180,9 @@ end
 ---@field friend Entity
 ---@field phase Phase
 ---@field phaseTime integer
+---@field attemptTime integer
+---@field roomTime integer
+---@field levelTime integer
 ---@field teleporterActiveTime integer|nil
 ---@field teleporterWarp Entity
 State_InGame = setmetatable({}, {__index = AppState})
@@ -1539,6 +1547,11 @@ function State_InGame:drawStatusBar(percentFull)
     end
 end
 
+function State_InGame:drawDebrief()
+    map(DEBRIEF_TX, DEBRIEF_TY, DEBRIEF_W, DEBRIEF_H, DEBRIEF_SX, DEBRIEF_SY)
+    print('Debrief', DEBRIEF_SX + TILE_W, DEBRIEF_SY + TILE_H, Pal.White)
+end
+
 function State_InGame:draw()
     local tlx, tly = self.room.tlx, self.room.tly
     local roomPixW = self.room.w * TILE_W
@@ -1548,7 +1561,7 @@ function State_InGame:draw()
     map(tlx, tly, self.room.w, self.room.h, sx, sy)
 
     if self.phase == 'debrief' then
-        map(DEBRIEF_TX, DEBRIEF_TY, DEBRIEF_W, DEBRIEF_H, DEBRIEF_SX, DEBRIEF_SY)
+        self:drawDebrief()
         return
     end
 
