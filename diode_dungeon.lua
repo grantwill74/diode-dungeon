@@ -568,11 +568,19 @@ end
 ---@field pageNo integer
 ---@field screenCol integer
 ---@field screenRow integer
+---@field x integer
+---@field y integer
 ---@field name string
 
 ---Information needed to procedurally generate a room
 ---@class ProcRoomInfo
 ---@field seed string
+
+---@class RoomInfo
+---@field kind 'loaded'|'procedural'
+---@field info MapRoomInfo|ProcRoomInfo
+---@field w integer
+---@field h integer
 
 
 --- A level is a collection of rooms played in series
@@ -580,9 +588,10 @@ end
 ---@field name string
 ---@field rooms (ProcRoomInfo|MapRoomInfo)[]
 
+---@type MapRoomInfo[]
 MapRooms = {
-    {name='Entryway', screenCol=1, screenRow=0, pageNo=0},
-    {name='Spiral', screenCol=2, screenRow=0, pageNo=0}
+    {name='Entryway', screenCol=1, screenRow=0, pageNo=0, x=9, y=4, w=8, h=7},
+    {name='Spiral', screenCol=2, screenRow=0, pageNo=0, x=15, y=2, w=13, h=11}
 }
 
 
