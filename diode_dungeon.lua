@@ -570,18 +570,19 @@ end
 ---@field screenRow integer
 ---@field x integer
 ---@field y integer
+---@field w integer
+---@field h integer
 ---@field name string
 
 ---Information needed to procedurally generate a room
 ---@class ProcRoomInfo
 ---@field seed string
+---@field w integer
+---@field h integer
 
 ---@class RoomInfo
 ---@field kind 'loaded'|'procedural'
 ---@field info MapRoomInfo|ProcRoomInfo
----@field w integer
----@field h integer
-
 
 --- A level is a collection of rooms played in series
 ---@class Level
@@ -594,6 +595,14 @@ MapRooms = {
     {name='Spiral', screenCol=2, screenRow=0, pageNo=0, x=15, y=2, w=13, h=11}
 }
 
+
+---@param n integer
+---@return Room
+function LoadMapRoom(n)
+    local info = MapRooms[n]
+    Inv(info ~= nil, "room not found")
+    return Room.fromMap(info.x, info.y, info.w, info.h)
+end
 
 SFX_MAX_VOL = 15
 SfxChannel = 3
