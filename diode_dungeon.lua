@@ -228,14 +228,24 @@ function Text.new(text)
     return self
 end
 
+PageIds = {
+    Tiles = 0,
+    Sprites = 1,
+    Map = 2,
+    Sfx = 3,
+    Music = 4,
+    Palette = 5,
+    Flags = 6
+}
+
 PageMasks = {
-    Tiles = 1 << 0,
-    Sprites = 1 << 1,
-    Map = 1 << 2,
-    Sfx = 1 << 3,
-    Music = 1 << 4,
-    Palette = 1 << 5,
-    Flags = 1 << 6,
+    Tiles = 1 << PageIds.Tiles,
+    Sprites = 1 << PageIds.Sprites,
+    Map = 1 << PageIds.Map,
+    Sfx = 1 << PageIds.Sfx,
+    Music = 1 << PageIds.Music,
+    Palette = 1 << PageIds.Palette,
+    Flags = 1 << PageIds.Flags,
 }
 
 --- Manages the page-state for the machine. 
@@ -392,8 +402,8 @@ end
 
 ---load a room from the map from the given coordinates and dimensions.
 ---Uses tile flags to determine the identity of tiles
----@param x integer
----@param y integer
+---@param x integer # zero based
+---@param y integer # zero based
 ---@param w integer
 ---@param h integer
 function Room.fromMap(x, y, w, h)
@@ -563,6 +573,23 @@ function Room:touch(col, row)
     end
 end
 
+---@class Song
+---@field page integer
+---@field track integer
+
+---@type table<string, Song>
+Songs = {
+    Intro1 = {page=0, track=0},
+    Intro2 = {page=0, track=1},
+    Intro3 = {page=0, track=2},
+    Intro4 = {page=0, track=3},
+    Title = {page=0, track=4},
+    Bgm1 = {page=1, track=0},
+    Bgm2 = {page=1, track=1},
+    Fanfare = {page=2, track=0},
+    Bgm3 = {page=2, track=1}
+}
+
 ---Information needed to retrieve a room from the map
 ---@class MapRoomInfo
 ---@field pageNo integer
@@ -588,11 +615,24 @@ end
 ---@class Level
 ---@field name string
 ---@field rooms (ProcRoomInfo|MapRoomInfo)[]
+---@field bgm Song
 
 ---@type MapRoomInfo[]
 MapRooms = {
     {name='Entryway', screenCol=1, screenRow=0, pageNo=0, x=9, y=4, w=8, h=7},
     {name='Spiral', screenCol=2, screenRow=0, pageNo=0, x=15, y=2, w=13, h=11}
+}
+
+---@type Level[]
+Levels = {
+    {
+        name='Novitiate Halls',
+        bgm=Songs.Bgm3,
+        rooms = {
+            MapRooms[1],
+            MapRooms[2]
+        }
+    }
 }
 
 
@@ -601,7 +641,9 @@ MapRooms = {
 function LoadMapRoom(n)
     local info = MapRooms[n]
     Inv(info ~= nil, "room not found")
-    return Room.fromMap(info.x, info.y, info.w, info.h)
+    Inv(Pager.pageStates[PageIds.Map] == info.pageNo, 'wrong page loaded for room')
+    local tlx, tly = ScreenCoords(info.screenCol, info.screenRow)
+    return Room.fromMap(tlx + info.x, tly + info.y, info.w, info.h)
 end
 
 SFX_MAX_VOL = 15
@@ -1203,7 +1245,7 @@ end
 
 function State_MainMenu:tick()
     if MouseLeftJustReleased then
-        return State_InGame.new()
+        return State_InGame.new(Levels[1])
     end
 end
 
@@ -1217,6 +1259,8 @@ end
 
 ---@class State_InGame : AppState
 ---@field room Room
+---@field level Level
+---@field levelNameText Text
 ---@field friend Entity
 ---@field phase Phase
 ---@field phaseTime integer
@@ -1242,8 +1286,12 @@ for i=0, 15 do
 end
 PAL_MAP_SHOCKING[Pal.White] = Pal.Black
 
-function State_InGame.new()
+---@param level Level
+---@return State_InGame
+function State_InGame.new(level)
     local self = setmetatable({}, {__index = State_InGame})
+    self.level = level
+    self.levelNameText = Text.new(level.name)
 
     self.phase = 'playing'
     -- self.friend:playAnim(Anims.walkN)
@@ -1256,7 +1304,8 @@ end
 function State_InGame:resetRoom()
     -- for now: hardcoded
     -- self.room = Room.fromMap(15, 2, 13, 11)
-    self.room = Room.fromMap(SCRN_W_tl + 9, 4, 8, 7)
+    -- self.room = Room.fromMap(SCRN_W_tl + 9, 4, 8, 7)
+    self.room = LoadMapRoom(1)
     local tlx, tly = ScreenCoords(0, 0)
     self.room:render(tlx, tly)
     self.friend = Entity.new(self.room.startCol, self.room.startRow, 1)
@@ -1770,7 +1819,7 @@ end
 function TestSteppingOnActivatedDiodeStartsDeath()
     local mapCol, mapRow = 0, 0
     -- constructor renders its own room at map (0,0), so the test room must render after it
-    local state = State_InGame.new()
+    local state = State_InGame.new(Levels[1])
     local room = Room.new(2, 1)
     room:render(mapCol, mapRow)
     room:setCell(2, 1, TileType.DiodeOn)
