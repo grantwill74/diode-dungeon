@@ -369,10 +369,11 @@ WallGraphics = {
 }
 
 ---create an empty room with the given width and height
+---@param name string
 ---@param w integer
 ---@param h integer
 ---@return Room
-function Room.new(w, h)
+function Room.new(name, w, h)
     Inv(w <= ROOM_MAX_WIDTH, "room: width exceeds maximum")
     Inv(h <= ROOM_MAX_HEIGHT, "room: height exceeds maximum")
     Inv(w > 0, "room: width must be positive")
@@ -387,6 +388,7 @@ function Room.new(w, h)
     self.startRow = 0
     self.exitCol = -1
     self.exitRow = -1
+    self.name = Text.new(name)
     self.cells = {}
     self.nTouches = 0
     self.maxTouches = 0
@@ -402,12 +404,13 @@ end
 
 ---load a room from the map from the given coordinates and dimensions.
 ---Uses tile flags to determine the identity of tiles
+---@param name string
 ---@param x integer # zero based
 ---@param y integer # zero based
 ---@param w integer
 ---@param h integer
-function Room.fromMap(x, y, w, h)
-    local room = Room.new(w, h)
+function Room.fromMap(name, x, y, w, h)
+    local room = Room.new(name, w, h)
     for row=1,h do
         for col=1,w do
             local sprId = mget(x + col - 1, y + row - 1)
@@ -591,7 +594,7 @@ Songs = {
 }
 
 ---Information needed to retrieve a room from the map
----@class MapRoomInfo
+---@class RoomInfo
 ---@field pageNo integer
 ---@field screenCol integer
 ---@field screenRow integer
@@ -601,23 +604,13 @@ Songs = {
 ---@field h integer
 ---@field name string
 
----Information needed to procedurally generate a room
----@class ProcRoomInfo
----@field seed string
----@field w integer
----@field h integer
-
----@class RoomInfo
----@field kind 'loaded'|'procedural'
----@field info MapRoomInfo|ProcRoomInfo
-
 --- A level is a collection of rooms played in series
 ---@class Level
 ---@field name string
----@field rooms (ProcRoomInfo|MapRoomInfo)[]
+---@field rooms integer[]
 ---@field bgm Song
 
----@type MapRoomInfo[]
+---@type RoomInfo[]
 MapRooms = {
     {name='Entryway', screenCol=1, screenRow=0, pageNo=0, x=9, y=4, w=8, h=7},
     {name='Spiral', screenCol=2, screenRow=0, pageNo=0, x=15, y=2, w=13, h=11}
@@ -628,10 +621,7 @@ Levels = {
     {
         name='Novitiate Halls',
         bgm=Songs.Bgm3,
-        rooms = {
-            MapRooms[1],
-            MapRooms[2]
-        }
+        rooms = {1, 2}
     }
 }
 
@@ -643,7 +633,7 @@ function LoadMapRoom(n)
     Inv(info ~= nil, "room not found")
     Inv(Pager.pageStates[PageIds.Map] == info.pageNo, 'wrong page loaded for room')
     local tlx, tly = ScreenCoords(info.screenCol, info.screenRow)
-    return Room.fromMap(tlx + info.x, tly + info.y, info.w, info.h)
+    return Room.fromMap(info.name, tlx + info.x, tly + info.y, info.w, info.h)
 end
 
 SFX_MAX_VOL = 15
@@ -1261,6 +1251,7 @@ end
 ---@field room Room
 ---@field level Level
 ---@field levelNameText Text
+---@field roomNo integer
 ---@field friend Entity
 ---@field phase Phase
 ---@field phaseTime integer
@@ -1292,6 +1283,8 @@ function State_InGame.new(level)
     local self = setmetatable({}, {__index = State_InGame})
     self.level = level
     self.levelNameText = Text.new(level.name)
+    self.roomNo = 1
+    self.room = LoadMapRoom(self.level.rooms[self.roomNo])
 
     self.phase = 'playing'
     -- self.friend:playAnim(Anims.walkN)
@@ -1312,6 +1305,17 @@ function State_InGame:resetRoom()
     self.phaseTime = 0
     self.teleporterActiveTime = nil
     self.teleporterWarp = Entity.new(self.room.exitCol, self.room.exitRow, 1)
+end
+
+---@return AppState|nil
+function State_InGame:nextLevelOrFinish()
+    self.roomNo = self.roomNo + 1
+
+    if self.roomNo > #self.level.rooms then
+        return State_GameOver.new()
+    end
+
+    self.room = LoadMapRoom(self.level.rooms[self.roomNo])
 end
 
 function State_InGame:enter()
@@ -1574,8 +1578,11 @@ function State_InGame:tickLeaving()
     end
 end
 
+---@return AppState|nil
 function State_InGame:tickDebrief()
-
+    if MouseLeftJustReleased or keyp() then
+        return self:nextLevelOrFinish()
+    end
 end
 
 function State_InGame:tick()
@@ -1784,7 +1791,7 @@ RunTests = true
 
 function TestRoomSetCell()
     local mapCol, mapRow = 0, 0
-    local room = Room.new(1, 1)
+    local room = Room.new('test', 1, 1)
 
     room:render(mapCol, mapRow)
     room:setCell(1, 1, TileType.Diode2)
@@ -1797,7 +1804,7 @@ end
 
 function TestRoomTouch()
     local mapCol, mapRow = 0, 0
-    local room = Room.new(1, 1)
+    local room = Room.new('test', 1, 1)
 
     room:render(mapCol, mapRow)
     room:setCell(1, 1, TileType.Diode3)
@@ -1820,7 +1827,7 @@ function TestSteppingOnActivatedDiodeStartsDeath()
     local mapCol, mapRow = 0, 0
     -- constructor renders its own room at map (0,0), so the test room must render after it
     local state = State_InGame.new(Levels[1])
-    local room = Room.new(2, 1)
+    local room = Room.new('test room', 2, 1)
     room:render(mapCol, mapRow)
     room:setCell(2, 1, TileType.DiodeOn)
 
@@ -1848,7 +1855,7 @@ local WallNeighborCases = {
 
 function TestWallAutotileMasks()
     for bits=0,15 do
-        local room = Room.new(3, 3)
+        local room = Room.new('test room', 3, 3)
         room.cells[2][2] = TileType.Wall
 
         for _, neighbor in ipairs(WallNeighborCases) do
@@ -1866,7 +1873,7 @@ end
 function TestRoomSetCellRefreshesWallNeighbors()
     -- Exercise every combination of walls directly beside the changed cell.
     for mask=0,15 do
-        local room = Room.new(3, 3)
+        local room = Room.new('test room', 3, 3)
         for _, neighbor in ipairs(WallNeighborCases) do
             if (mask & neighbor.bit) ~= 0 then
                 room:setCell(neighbor.col, neighbor.row, TileType.Wall)
@@ -1907,7 +1914,7 @@ function TestRoomSetCellRefreshesWallNeighbors()
         -- consider all combinations of the other 3 walls around the neighbor but 
         -- not including the center of the 5x5 room
         for mask=0,7 do
-            local room = Room.new(5, 5)
+            local room = Room.new('test room', 5, 5)
             room:setCell(targetCol, targetRow, TileType.Wall)
 
             -- mask packs the three non-center sides; otherBits holds their actual NeighBits.
