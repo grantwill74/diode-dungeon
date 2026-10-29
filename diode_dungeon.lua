@@ -1257,6 +1257,19 @@ function State_MainMenu:draw()
     print(self.titleText.text, x, y, Pal.White)
 end
 
+---@class Message
+---@field text Text
+---@field timeLeft integer
+---@field color integer
+
+---@type table<string, Message>
+Messages = {
+    Ouch = {text=Text.new("Ouch!"), timeLeft=60, color=Pal.Yellow},
+    NotActive = {
+        text=Text.new('Teleporter not Active yet: activate all diodes'),
+        timeLeft=60, color=Pal.Yellow
+    }
+}
 ---@alias Phase 'playing'|'dying'|'spawning'|'leaving'|'debrief'
 
 ---@class State_InGame : AppState
@@ -1272,6 +1285,7 @@ end
 ---@field levelTime integer
 ---@field teleporterActiveTime integer|nil
 ---@field teleporterWarp Entity
+---@field message Message|nil
 State_InGame = setmetatable({}, {__index = AppState})
 
 STATUS_H = TILE_H
@@ -1303,6 +1317,7 @@ function State_InGame.new(level)
     -- self.friend:playAnim(Anims.walkN)
     self:resetRoom()
     self:startSpawning()
+    self:nowEntering()
 
     return self
 end
@@ -1332,6 +1347,15 @@ function State_InGame:nextRoomOrFinishLevel()
     self.phase = 'playing'
     self.room = LoadMapRoom(self.level.rooms[self.roomNo])
     self:resetRoom()
+    self:nowEntering()
+end
+
+---@return nil
+function State_InGame:nowEntering()
+    self.message = {
+        text=Text.new('Now entering ' .. MapRooms[self.roomNo].name),
+        timeLeft=120, color=Pal.White
+    }
 end
 
 function State_InGame:enter()
@@ -1498,7 +1522,7 @@ function State_InGame:getInputDir()
             self.friend:playAnim(anim)
         end
     end
-    
+
     return colDir, rowDir
 end
 
@@ -1525,6 +1549,7 @@ function State_InGame:tickPlaying()
         local newTile = self.room:tileType(self.friend.col, self.friend.row)
         local newInfo = TileMeta[newTile]
         local deadly = newInfo.pass == TilePass.Die
+        local teleporterEligible = self.room.nTouches >= self.room.maxTouches
 
         if Lightable(newTile) and not deadly then
             self.room:touch(self.friend.col, self.friend.row)
@@ -1532,11 +1557,13 @@ function State_InGame:tickPlaying()
         elseif deadly then
             self:startDying()
             sfx(Sfx.Zap, 'C-3', 60, SfxChannel, SFX_MAX_VOL)
+        elseif newTile == TileType.Exit and not teleporterEligible then
+            sfx(Sfx.Zap, 'C-3', 20, SfxChannel, SFX_MAX_VOL)
         else
             -- sfx(Sfx.Step, 'C-4', 60, SfxChannel, SFX_MAX_VOL)
         end
 
-        if not self.teleporterActiveTime and self.room.nTouches >= self.room.maxTouches then
+        if not self.teleporterActiveTime and teleporterEligible then
             sfx(Sfx.TeleporterActive, 'C-5', 120, SfxChannel, SFX_MAX_VOL)
             self.teleporterActiveTime = 0
             self.room:makeTilesSafe()
@@ -1559,6 +1586,11 @@ function State_InGame:tickPlaying()
     end
 
     self.roomTime = self.roomTime + 1
+
+    if self.message then
+        self.message.timeLeft = self.message.timeLeft - 1
+        if self.message.timeLeft <= 0 then self.message = nil end
+    end
 end
 
 DYING_PAL_SWAP_PHASE = 5
@@ -1575,8 +1607,9 @@ SPAWN_TIME = 30
 LEAVE_TIME = 60
 
 function State_InGame:startPlaying()
-        self:resetRoom()
-        self.phase = 'playing'
+    self:resetRoom()
+    self.phase = 'playing'
+    self.phaseTime = 0
 end
 
 
@@ -1647,6 +1680,10 @@ function State_InGame:drawStatusBar(percentFull)
         local loCycle = self.teleporterActiveTime < TELEPORTER_ACTIVE_LO_TIME
         local teleporterActiveTextColor = loCycle and TELEPORTER_ACTIVE_LO_COLOR or TELEPORTER_ACTIVE_HI_COLOR
         print(TELEPORTER_ACTIVE_TEXT, TELEPORTER_ACTIVE_POS_X, TELEPORTER_ACTIVE_POS_Y, teleporterActiveTextColor)
+    elseif self.message then
+        local msgX = TELEPORT_POWER_BAR_X + (TELEPORT_POWER_BAR_WIDTH - self.message.text.w)/2
+        print(self.message.text.text,
+            msgX, TELEPORT_POWER_BAR_Y, self.message.color)
     else
         rect(
             TELEPORT_POWER_BAR_X,
@@ -1680,13 +1717,9 @@ function State_InGame:drawDebrief()
     y = y + TILE_H
 
     local nextRoom = self.level.rooms[self.roomNo + 1]
-    local nextRoomMessage
-    if nextRoom then
-        nextRoomMessage = 'Now entering: ' .. MapRooms[nextRoom].name
-    else
-        nextRoomMessage = 'Level complete!'
+    if not nextRoom then
+        print('Level complete!', x, y, Pal.White)
     end
-    print(nextRoomMessage, x, y, Pal.White)
 
     y = y + TILE_H
     print('Press any key or click/tap anywhere...', x, y, Pal.White, false, 1, true)
