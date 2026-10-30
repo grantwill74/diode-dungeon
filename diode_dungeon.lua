@@ -1503,25 +1503,23 @@ MOVE_SLIDE_DUR = 12
 function State_InGame:getInputDir()
     -- TODO use mouse input too
     local colDir, rowDir = 0, 0
-    if not self.friend.slide then
-        for _, id in pairs(Buttons) do
-            local move = btn(id)
-            if not move then goto continue end
+    for _, id in pairs(Buttons) do
+        local move = btn(id)
+        if not move then goto continue end
 
-            colDir = colDir + ButtonDirs[id][1]
-            rowDir = rowDir + ButtonDirs[id][2]
+        colDir = colDir + ButtonDirs[id][1]
+        rowDir = rowDir + ButtonDirs[id][2]
 
-            ::continue::
-        end
+        ::continue::
+    end
 
-        if colDir ~= 0 and rowDir ~= 0 then
-            colDir, rowDir = 0, 0
-        end
+    if colDir ~= 0 and rowDir ~= 0 then
+        colDir, rowDir = 0, 0
+    end
 
-        local anim = (DirAnims[colDir] or {})[rowDir] or Anims.idleS
-        if not self.friend.anim or anim ~= self.friend.anim.anim then
-            self.friend:playAnim(anim)
-        end
+    local anim = (DirAnims[colDir] or {})[rowDir] or Anims.idleS
+    if not self.friend.anim or anim ~= self.friend.anim.anim then
+        self.friend:playAnim(anim)
     end
 
     return colDir, rowDir
@@ -1543,8 +1541,18 @@ function State_InGame:tickPlaying()
 
     local maybeDest = self.room:tileInfo(destCol, destRow)
 
-    if (colDir ~= 0 or rowDir ~= 0) and maybeDest:enterable() then
+    -- TODO: make it so that a slide is cancellable at exactly halfway thru
+    -- but not beyond.
+    
+    if (colDir ~= 0 or rowDir ~= 0) and maybeDest:enterable() and not self.friend.slide then
         self.friend:startSlide(destCol, destRow, MOVE_SLIDE_DUR)
+    end
+
+    if  self.friend.slide and
+        (self.friend.slide.destCol ~= destCol or
+        self.friend.slide.destRow ~= destRow)
+    then
+        self.friend.slide = nil
     end
 
     local slideCanComplete = self.friend.slide ~= nil
@@ -1919,11 +1927,23 @@ function TestSteppingOnActivatedDiodeStartsDeath()
     state.friend = Entity.new(1, 1, 1)
     state.phase = 'playing'
     state.phaseTime = 0
-    state.friend:startSlide(2, 1, 1)
-    state:tickPlaying()
+    local old = state.getInputDir
+
+    function state:getInputDir() return 1, 0 end
+    for _ = 1, MOVE_SLIDE_DUR do
+        state:tickPlaying()
+        if state.phase ~= 'playing' then break end
+    end
+
+    state.getInputDir = old
 
     assert(state.friend.col == 2 and state.friend.row == 1,
-        'test: player completes the step onto the activated diode')
+        'test: player completes the step onto the activated diode, got col '
+        .. ToS(state.friend.col) .. ' row ' .. ToS(state.friend.row)
+        .. ' phase ' .. ToS(state.phase)
+        .. ' slide ' .. ToS(state.friend.slide)
+        .. ' target ' .. ToS(state.room:tileType(2, 1))
+        .. ' enterable ' .. ToS(state.room:tileInfo(2, 1):enterable()))
     assert(state.phase == 'dying',
         'test: stepping on an activated diode starts the death phase')
 end
