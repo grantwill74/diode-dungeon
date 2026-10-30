@@ -1266,7 +1266,7 @@ end
 Messages = {
     Ouch = {text=Text.new("Ouch!"), timeLeft=60, color=Pal.Yellow},
     NotActive = {
-        text=Text.new('Teleporter not Active yet: activate all diodes'),
+        text=Text.new('Teleporter not active: activate all diodes'),
         timeLeft=60, color=Pal.Yellow
     }
 }
@@ -1406,6 +1406,7 @@ function State_InGame:startDying()
     self.phase = 'dying'
     self.phaseTime = 0
     self.friend:playAnim(Anims.die)
+    self.message = Clone(Messages.Ouch)
 end
 
 function State_InGame:startSpawning()
@@ -1533,6 +1534,13 @@ function State_InGame:tickPlaying()
     local destCol = colDir + self.friend.col
     local destRow = rowDir + self.friend.row
 
+    -- keep showing "not active yet" message until we step off teleporter
+    if  self.message and self.message.text == Messages.NotActive.text and
+        self.room:tileType(self.friend.col, self.friend.row) == TileType.Exit
+    then
+        self.message.timeLeft = Messages.NotActive.timeLeft
+    end
+
     local maybeDest = self.room:tileInfo(destCol, destRow)
 
     if (colDir ~= 0 or rowDir ~= 0) and maybeDest:enterable() then
@@ -1559,6 +1567,12 @@ function State_InGame:tickPlaying()
             sfx(Sfx.Zap, 'C-3', 60, SfxChannel, SFX_MAX_VOL)
         elseif newTile == TileType.Exit and not teleporterEligible then
             sfx(Sfx.Zap, 'C-3', 20, SfxChannel, SFX_MAX_VOL)
+            -- don't clone because we test for identity
+            self.message = {
+                text = Messages.NotActive.text,
+                timeLeft = Messages.NotActive.timeLeft,
+                color = Messages.NotActive.color
+            }
         else
             -- sfx(Sfx.Step, 'C-4', 60, SfxChannel, SFX_MAX_VOL)
         end
@@ -1714,14 +1728,7 @@ function State_InGame:drawDebrief()
     print('Level time: '..FormatTimeDuration(self.levelTime), x, y, Pal.White)
     y = y + TILE_H
     print('Diodes touched: '..ToS(self.room.nTouches), x, y, Pal.White)
-    y = y + TILE_H
-
-    local nextRoom = self.level.rooms[self.roomNo + 1]
-    if not nextRoom then
-        print('Level complete!', x, y, Pal.White)
-    end
-
-    y = y + TILE_H
+    y = y + 2 * TILE_H
     print('Press any key or click/tap anywhere...', x, y, Pal.White, false, 1, true)
 end
 
