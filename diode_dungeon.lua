@@ -1541,16 +1541,16 @@ function State_InGame:tickPlaying()
 
     local maybeDest = self.room:tileInfo(destCol, destRow)
 
-    -- TODO: make it so that a slide is cancellable at exactly halfway thru
-    -- but not beyond.
-    
+
     if (colDir ~= 0 or rowDir ~= 0) and maybeDest:enterable() and not self.friend.slide then
         self.friend:startSlide(destCol, destRow, MOVE_SLIDE_DUR)
     end
 
+    -- a slide is cancellable up to halfway thru but not beyond.
     if  self.friend.slide and
         (self.friend.slide.destCol ~= destCol or
-        self.friend.slide.destRow ~= destRow)
+        self.friend.slide.destRow ~= destRow) and
+        self.friend.slide.t < MOVE_SLIDE_DUR / 2
     then
         self.friend.slide = nil
     end
