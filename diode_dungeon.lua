@@ -1534,7 +1534,7 @@ function State_InGame:getInputDir()
     return colDir, rowDir
 end
 
-
+SLIDE_CANCEL_DUR = MOVE_SLIDE_DUR / 2
 
 function State_InGame:tickPlaying()
     local colDir, rowDir = self:getInputDir()
@@ -1559,7 +1559,7 @@ function State_InGame:tickPlaying()
     if  self.friend.slide and
         (self.friend.slide.destCol ~= destCol or
         self.friend.slide.destRow ~= destRow) and
-        self.friend.slide.t < MOVE_SLIDE_DUR / 2
+        self.friend.slide.t < SLIDE_CANCEL_DUR
     then
         self.friend.slide = nil
     end
@@ -1575,6 +1575,7 @@ function State_InGame:tickPlaying()
         local newInfo = TileMeta[newTile]
         local deadly = newInfo.pass == TilePass.Die
         local teleporterEligible = self.room.nTouches >= self.room.maxTouches
+        -- TODO, figure out why it's one touch late
 
         if Lightable(newTile) and not deadly then
             self.room:touch(self.friend.col, self.friend.row)
