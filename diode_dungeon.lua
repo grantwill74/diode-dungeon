@@ -185,10 +185,12 @@ MouseLeftJustPressed = false
 MouseRightJustPressed = false
 MouseLeftJustReleased = false
 MouseRightJustReleased = false
+MouseX = 0
+MouseY = 0
 
 ---@return nil
 function TickMouse()
-    local _, _, left, _, right = mouse()
+    local x, y, left, _, right = mouse()
     MouseLeftJustPressed = not MouseLeft and left
     MouseRightJustPressed = not MouseRight and right
     MouseLeftJustReleased = MouseLeft and not left
@@ -196,6 +198,7 @@ function TickMouse()
 
     MouseLeft = left
     MouseRight = right
+    MouseX, MouseY = x, y
 end
 
 PAL_MAP_ADDR = 0x3FF0
@@ -1274,6 +1277,8 @@ Messages = {
 
 ---@class State_InGame : AppState
 ---@field room Room
+---@field sx number
+---@field sy number
 ---@field level Level
 ---@field levelNameText Text
 ---@field roomNo integer
@@ -1323,6 +1328,11 @@ function State_InGame.new(level)
     self:nextRoomOrFinishLevel()
     self:startSpawning()
     self:nowEntering()
+
+    local roomPixW = self.room.w * TILE_W
+    local roomPixH = self.room.h * TILE_H
+    self.sx = (SCRN_W_px - roomPixW) / 2
+    self.sy = (SCRN_H_px - roomPixH - STATUS_H) / 2
 
     return self
 end
@@ -1507,6 +1517,7 @@ function State_InGame:startDebrief()
 end
 
 MOVE_SLIDE_DUR = 12
+MOUSE_DEAD_ZONE = TILE_W / 2
 
 ---@return number, number # col, row
 function State_InGame:getInputDir()
@@ -1522,6 +1533,24 @@ function State_InGame:getInputDir()
         ::continue::
     end
 
+    -- now check touch
+    if colDir == 0 and rowDir == 0 and MouseLeft then
+        -- calculate dot product for mouse vector relative
+        -- to friend versus cardinal directions to get a move direction
+        local dx = MouseX - self.sx - (self.friend.col - 1) * TILE_W
+        local dy = MouseY - self.sy - (self.friend.row - 1) * TILE_H
+        local adx = math.abs(dx)
+        local ady = math.abs(dy)
+
+        if adx > MOUSE_DEAD_ZONE or ady > MOUSE_DEAD_ZONE then
+            if adx > ady then
+                colDir = dx > 0 and 1 or -1
+            elseif ady > adx then
+                rowDir = dy > 0 and 1 or -1
+            end
+        end
+    end
+
     if colDir ~= 0 and rowDir ~= 0 then
         colDir, rowDir = 0, 0
     end
@@ -1534,7 +1563,9 @@ function State_InGame:getInputDir()
     return colDir, rowDir
 end
 
-SLIDE_CANCEL_DUR = MOVE_SLIDE_DUR / 2
+-- this feature is honestly kind of annoying
+-- but so is not having it.
+SLIDE_CANCEL_DUR = 2 * MOVE_SLIDE_DUR / 3
 
 function State_InGame:tickPlaying()
     local colDir, rowDir = self:getInputDir()
@@ -1574,13 +1605,14 @@ function State_InGame:tickPlaying()
         local newTile = self.room:tileType(self.friend.col, self.friend.row)
         local newInfo = TileMeta[newTile]
         local deadly = newInfo.pass == TilePass.Die
-        local teleporterEligible = self.room.nTouches >= self.room.maxTouches
-        -- TODO, figure out why it's one touch late
 
         if Lightable(newTile) and not deadly then
             self.room:touch(self.friend.col, self.friend.row)
             -- sfx(Sfx.DiodeOn, 'C-3', 60, SfxChannel, 4)
-        elseif deadly then
+        end
+        local teleporterEligible = self.room.nTouches >= self.room.maxTouches
+
+        if deadly then
             self:startDying()
             sfx(Sfx.Zap, 'C-3', 60, SfxChannel, SFX_MAX_VOL)
         elseif newTile == TileType.Exit and not teleporterEligible then
@@ -1754,10 +1786,7 @@ end
 
 function State_InGame:draw()
     local tlx, tly = self.room.tlx, self.room.tly
-    local roomPixW = self.room.w * TILE_W
-    local roomPixH = self.room.h * TILE_H
-    local sx = (SCRN_W_px - roomPixW) / 2
-    local sy = (SCRN_H_px - roomPixH - STATUS_H) / 2
+    local sx, sy = self.sx, self.sy
     map(tlx, tly, self.room.w, self.room.h, sx, sy)
 
     if self.phase == 'debrief' then
