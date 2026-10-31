@@ -1286,6 +1286,8 @@ Messages = {
 ---@field teleporterActiveTime integer|nil
 ---@field teleporterWarp Entity
 ---@field message Message|nil
+---@field levelRestarts integer
+---@field roomRestarts integer
 State_InGame = setmetatable({}, {__index = AppState})
 
 STATUS_H = TILE_H
@@ -1310,12 +1312,15 @@ function State_InGame.new(level)
     self.level = level
     self.levelTime = 0
     self.levelNameText = Text.new(level.name)
-    self.roomNo = 1
-    self.room = LoadMapRoom(self.level.rooms[self.roomNo])
+    self.roomNo = 0
+    -- self.room = LoadMapRoom(self.level.rooms[self.roomNo])
+    self.levelRestarts = 0
+    self.roomRestarts = 0
 
     self.phase = 'playing'
     -- self.friend:playAnim(Anims.walkN)
-    self:resetRoom()
+    -- self:resetRoom()
+    self:nextRoomOrFinishLevel()
     self:startSpawning()
     self:nowEntering()
 
@@ -1326,7 +1331,7 @@ function State_InGame:resetRoom()
     -- for now: hardcoded
     -- self.room = Room.fromMap(15, 2, 13, 11)
     -- self.room = Room.fromMap(SCRN_W_tl + 9, 4, 8, 7)
-    self.room = LoadMapRoom(self.roomNo)
+    self.room = LoadMapRoom(self.level.rooms[self.roomNo])
     local tlx, tly = ScreenCoords(0, 0)
     self.room:render(tlx, tly)
     self.friend = Entity.new(self.room.startCol, self.room.startRow, 1)
@@ -1344,10 +1349,12 @@ function State_InGame:nextRoomOrFinishLevel()
         return State_GameOver.new()
     end
 
-    self.phase = 'playing'
-    self.room = LoadMapRoom(self.level.rooms[self.roomNo])
+    -- self.phase = 'playing'
+    -- self.room = LoadMapRoom(self.level.rooms[self.roomNo])
     self:resetRoom()
+    self:startSpawning()
     self:nowEntering()
+    self.roomRestarts = 0
 end
 
 ---@return nil
@@ -1407,6 +1414,7 @@ function State_InGame:startDying()
     self.phaseTime = 0
     self.friend:playAnim(Anims.die)
     self.message = Clone(Messages.Ouch)
+    self.roomRestarts = self.roomRestarts + 1
 end
 
 function State_InGame:startSpawning()
@@ -1422,6 +1430,7 @@ function State_InGame:startLeaving()
     self.phase = 'leaving'
     self.phaseTime = 0
     self.friend:playAnim(Anims.idleS)
+    self.levelRestarts = self.levelRestarts + self.roomRestarts
 end
 
 ---@class NineSquare
@@ -1479,7 +1488,7 @@ end
 -- Draw directly over top left screen. Remember: use this screen for 
 -- menus and status, etc.
 DEBRIEF_CLIENT_W = 20
-DEBRIEF_CLIENT_H = 6
+DEBRIEF_CLIENT_H = 7
 DEBRIEF_W = DEBRIEF_CLIENT_W + 2
 DEBRIEF_H = DEBRIEF_CLIENT_H + 2
 DEBRIEF_TX, DEBRIEF_TY = ScreenCoords(7, 7) -- use bottom right screen for it
@@ -1575,7 +1584,7 @@ function State_InGame:tickPlaying()
             sfx(Sfx.Zap, 'C-3', 60, SfxChannel, SFX_MAX_VOL)
         elseif newTile == TileType.Exit and not teleporterEligible then
             sfx(Sfx.Zap, 'C-3', 20, SfxChannel, SFX_MAX_VOL)
-            -- don't clone because we test for identity
+            -- don't clone because we test for identity of 'text'
             self.message = {
                 text = Messages.NotActive.text,
                 timeLeft = Messages.NotActive.timeLeft,
@@ -1736,6 +1745,8 @@ function State_InGame:drawDebrief()
     print('Level time: '..FormatTimeDuration(self.levelTime), x, y, Pal.White)
     y = y + TILE_H
     print('Diodes touched: '..ToS(self.room.nTouches), x, y, Pal.White)
+    y = y + TILE_H
+    print('Room restarts: '..ToS(self.roomRestarts), x, y, Pal.White)
     y = y + 2 * TILE_H
     print('Press any key or click/tap anywhere...', x, y, Pal.White, false, 1, true)
 end
