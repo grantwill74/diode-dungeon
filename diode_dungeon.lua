@@ -302,16 +302,21 @@ function Pager.tick()
     local nextSync = table.remove(Pager.queue, 1)
     local mask = nextSync.mask
     local page = nextSync.page
+    local needChange = nextSync.tocart -- always sync if it's to the cart
 
     for i=0, 6 do
         if mask & (1 << i) ~= 0 then
+            needChange = needChange or Pager.pageStates[i + 1] ~= page
             Pager.pageStates[i + 1] = page
         end
     end
     Pager.lastSync = Tic
-    sync(mask, page, nextSync.tocart)
 
-    return true
+    if needChange then
+        sync(mask, page, nextSync.tocart)
+    end
+
+    return needChange
 end
 
 ---@return boolean
@@ -608,6 +613,41 @@ Songs = {
     Bgm3 = {page=2, track=1}
 }
 
+---@type Song|nil
+SongPlaying = nil
+
+---@type Song|nil
+SongQueued = nil
+
+---@param song Song|nil
+---@return nil
+function QueueSong(song)
+    -- play the given song
+    SongQueued = song
+
+    if not song then return end
+    Pager.sync(PageMasks.Music, song.page, false)
+    -- doesn't actually call 'music', because the page might not be right
+end
+
+---@return nil
+function TickSong()
+    if not SongQueued then return end
+    local musicPage = Pager.pageStates[PageIds.Music + 1]
+    if musicPage == SongQueued.page then
+        SongPlaying = SongQueued
+        SongQueued = nil
+        music(SongPlaying.track, 0, 0, true)
+    end
+end
+
+---@return nil
+function StopSong()
+    music()
+    SongPlaying = nil
+    SongQueued = nil
+end
+
 ---Information needed to retrieve a room from the map
 ---@class RoomInfo
 ---@field pageNo integer
@@ -646,7 +686,7 @@ Levels = {
 function LoadMapRoom(n)
     local info = MapRooms[n]
     Inv(info ~= nil, "room not found")
-    Inv(Pager.pageStates[PageIds.Map] == info.pageNo, 'wrong page loaded for room')
+    Inv(Pager.pageStates[PageIds.Map + 1] == info.pageNo, 'wrong page loaded for room')
     local tlx, tly = ScreenCoords(info.screenCol, info.screenRow)
     return Room.fromMap(info.name, tlx + info.x, tly + info.y, info.w, info.h)
 end
@@ -1376,11 +1416,12 @@ function State_InGame:nowEntering()
 end
 
 function State_InGame:enter()
-    Pager.sync(PageMasks.Music, Songs.Bgm3.page, false)
+    QueueSong(Songs.Bgm3)
+    -- Pager.sync(PageMasks.Music, Songs.Bgm3.page, false)
 end
 
 function State_InGame:ready()
-    music(Songs.Bgm3.track, 0, 0, true)
+    -- music(Songs.Bgm3.track, 0, 0, true)
 end
 
 function State_InGame:leave()
@@ -1890,6 +1931,7 @@ function TIC()
     Tic = Tic + 1
     TickMouse()
     Pager.tick()
+    TickSong()
     -- starvation impossible because we tick first
     -- the state runs on any frame the pager is drained
     -- if state enqueus, it doesn't run until the pages are switched
