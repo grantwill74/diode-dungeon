@@ -1396,7 +1396,7 @@ function State_InGame:nextRoomOrFinishLevel()
     self.roomNo = self.roomNo + 1
 
     if self.roomNo > #self.level.rooms then
-        return State_GameOver.new()
+        return State_LevelComplete.new()
     end
 
     -- self.phase = 'playing'
@@ -1875,29 +1875,39 @@ function State_InGame:draw()
     self:drawStatusBar(self.room.nTouches / self.room.maxTouches)
 end
 
----@class State_GameOver : AppState
-State_GameOver = setmetatable({}, {__index = AppState})
+---@class State_LevelComplete : AppState
+---@field timeTaken integer
+---@field diodesTouched integer
+---@field nRestarts integer
+State_LevelComplete = setmetatable({}, {__index = AppState})
 
-function State_GameOver.new()
-    local self = setmetatable({}, {__index = State_GameOver})
-
+---@param timeTaken integer
+---@param diodesTouched integer
+---@param nRestarts integer
+---@return State_LevelComplete
+function State_LevelComplete.new(timeTaken, diodesTouched, nRestarts)
+    local self = setmetatable({}, {__index = State_LevelComplete})
+    self.timeTaken = timeTaken
+    self.diodesTouched = diodesTouched
+    self.nRestarts = nRestarts
     return self
 end
 
-function State_GameOver:enter()
+function State_LevelComplete:enter()
+    QueueSong(Songs.Fanfare)
 end
 
-function State_GameOver:leave()
+function State_LevelComplete:leave()
 end
 
-function State_GameOver:tick()
+function State_LevelComplete:tick()
     if MouseLeftJustReleased then
         return State_MainMenu.new()
     end
 end
 
-function State_GameOver:draw()
-    local text = Text.new("Game Over")
+function State_LevelComplete:draw()
+    local text = Text.new("Level Complete")
     print(text.text, CenterOff(SCRN_W_px - text.w), CenterOff(SCRN_H_px), Pal.White)
 end
 
