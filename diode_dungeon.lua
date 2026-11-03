@@ -238,7 +238,7 @@ function FormatTimeDuration(nTicks)
     local ticks = nTicks % 60
     local secs = (nTicks // 60) % 60
     local mins = nTicks // 3600
-    return string.format("%02d:%02d,%02d", mins, secs, ticks)
+    return string.format("%02d:%02d %02dt", mins, secs, ticks)
 end
 
 
@@ -1333,6 +1333,7 @@ Messages = {
 ---@field message Message|nil
 ---@field levelRestarts integer
 ---@field roomRestarts integer
+---@field touchCount integer
 State_InGame = setmetatable({}, {__index = AppState})
 
 STATUS_H = TILE_H
@@ -1361,6 +1362,7 @@ function State_InGame.new(level)
     -- self.room = LoadMapRoom(self.level.rooms[self.roomNo])
     self.levelRestarts = 0
     self.roomRestarts = 0
+    self.touchCount = 0
 
     self.phase = 'playing'
     -- self.friend:playAnim(Anims.walkN)
@@ -1393,10 +1395,12 @@ end
 
 ---@return AppState|nil
 function State_InGame:nextRoomOrFinishLevel()
+    self.touchCount = self.touchCount + (self.room and self.room.nTouches or 0)
     self.roomNo = self.roomNo + 1
 
     if self.roomNo > #self.level.rooms then
-        return State_LevelComplete.new()
+        return State_LevelComplete.new(
+            self.levelTime, self.touchCount, self.levelRestarts)
     end
 
     -- self.phase = 'playing'
@@ -1876,9 +1880,15 @@ function State_InGame:draw()
 end
 
 ---@class State_LevelComplete : AppState
----@field timeTaken integer
----@field diodesTouched integer
----@field nRestarts integer
+---@field levelComplete Text
+---@field timeTaken Text
+---@field timeTakenAmount Text
+---@field diodesTouched Text
+---@field diodesTouchedAmount Text
+---@field nRestarts Text
+---@field nRestartsAmount Text
+---@field pressAnything Text
+---@field stateTime integer
 State_LevelComplete = setmetatable({}, {__index = AppState})
 
 ---@param timeTaken integer
@@ -1887,9 +1897,15 @@ State_LevelComplete = setmetatable({}, {__index = AppState})
 ---@return State_LevelComplete
 function State_LevelComplete.new(timeTaken, diodesTouched, nRestarts)
     local self = setmetatable({}, {__index = State_LevelComplete})
-    self.timeTaken = timeTaken
-    self.diodesTouched = diodesTouched
-    self.nRestarts = nRestarts
+    self.levelComplete = Text.new("Level Complete")
+    self.timeTaken = Text.new("Time Taken: ")
+    self.timeTakenAmount = Text.new(FormatTimeDuration(timeTaken))
+    self.diodesTouched = Text.new("Diode Touches: ")
+    self.diodesTouchedAmount = Text.new(ToS(diodesTouched))
+    self.nRestarts = Text.new("Restarts: ")
+    self.nRestartsAmount = Text.new(ToS(nRestarts))
+    self.pressAnything = Text.new("Click or press any button")
+    self.stateTime = 0
     return self
 end
 
@@ -1900,20 +1916,46 @@ end
 function State_LevelComplete:leave()
 end
 
+LEVEL_COMPLETE_PRESS_ANYTHING_PHASE = 60
 function State_LevelComplete:tick()
+    self.stateTime = (self.stateTime + 1) % (LEVEL_COMPLETE_PRESS_ANYTHING_PHASE * 2)
     if MouseLeftJustReleased then
         return State_MainMenu.new()
     end
 end
 
+LEVEL_COMPLETE_TITLE_OFFY = 24
+
 function State_LevelComplete:draw()
-    local text = Text.new("Level Complete")
-    print(text.text, CenterOff(SCRN_W_px - text.w), CenterOff(SCRN_H_px), Pal.White)
+    print(self.levelComplete.text,
+        (SCRN_W_px - self.levelComplete.w) / 2,
+        LEVEL_COMPLETE_TITLE_OFFY, Pal.White)
+    local offY = LEVEL_COMPLETE_TITLE_OFFY + TILE_H * 2
+    local timeTakenX = (SCRN_W_px - self.timeTaken.w - self.timeTakenAmount.w) / 2
+    print(self.timeTaken.text, timeTakenX, offY, Pal.White)
+    print(self.timeTakenAmount.text, timeTakenX + self.timeTaken.w, offY, Pal.Yellow)
+    offY = offY + TILE_H
+    print(self.diodesTouched.text, timeTakenX, offY, Pal.White)
+    print(self.diodesTouchedAmount.text, timeTakenX + self.diodesTouched.w, offY, Pal.Green)
+    offY = offY + TILE_H
+    print(self.nRestarts.text, timeTakenX, offY, Pal.White)
+    print(self.nRestartsAmount.text, timeTakenX + self.nRestarts.w, offY, Pal.Orange)
+
+    offY = offY + 6*TILE_H
+    if self.stateTime % LEVEL_COMPLETE_PRESS_ANYTHING_PHASE
+        < LEVEL_COMPLETE_PRESS_ANYTHING_PHASE / 2
+    then
+        print(
+            self.pressAnything.text,
+            (SCRN_W_px - self.pressAnything.w) / 2,
+            offY, Pal.White)
+    end
 end
 
 
 ---@type AppState
 CurrentState = State_MainMenu.new()
+--CurrentState = State_LevelComplete.new(0,0,0)
 
 ---@type AppState|nil
 PendingState = CurrentState
