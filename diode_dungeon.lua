@@ -1130,6 +1130,7 @@ function Slide.new(sourceCol, sourceRow, destCol, destRow, dur)
     self.destRow = destRow
     self.t = 0
     self.dur = dur
+    self.retreat = false
     return self
 end
 
@@ -1150,6 +1151,7 @@ function Slide:flip()
     self.sourceCol, self.destCol = self.destCol, self.sourceCol
     self.sourceRow, self.destRow = self.destRow, self.sourceRow
     self.t = self.dur - self.t
+    self.retreat = not self.retreat
 end
 
 ---@return number, number
@@ -1195,14 +1197,6 @@ end
 
 function Entity:tick()
     if self.anim then self.anim:tick() end
-    if self.slide then
-        self.slide:tick()
-        if self.slide:finished() then
-            self.col = self.slide.destCol
-            self.row = self.slide.destRow
-            self.slide = nil
-        end
-    end
 end
 
 ---@param destCol integer
@@ -1639,21 +1633,33 @@ function State_InGame:tickPlaying()
         self.friend:startSlide(destCol, destRow, MOVE_SLIDE_DUR)
     end
 
-    -- a slide is cancellable up to halfway thru but not beyond.
+    local moving = rowDir + colDir ~= 0
+
+    -- switch slide directions?
     if  self.friend.slide and
         (self.friend.slide.destCol ~= destCol or
         self.friend.slide.destRow ~= destRow) and
-        self.friend.slide.t < SLIDE_CANCEL_DUR
+        moving
     then
-        self.friend.slide = nil
+        self.friend.slide:flip()
     end
 
     local slideCanComplete =
-        self.friend.slide; -- and
-        --self.friend.slide.destCol ~= destCol and
-        --self.friend.slide.destRow ~= destRow
+        self.friend.slide and
+        not self.friend.slide.retreat and
+        moving
 
     self.friend:tick()
+
+    local s = self.friend.slide
+    if s and moving then
+        s:tick()
+        if s:finished() then
+            self.friend.row = s.destRow
+            self.friend.col = s.destCol
+            self.friend.slide = nil
+        end
+    end
 
     local slideCompleted = slideCanComplete and self.friend.slide == nil
 
@@ -2554,7 +2560,6 @@ end
 -- 030:43a27704f10000000000000000000000000000000000000000000000000000000000000000000000000000000000000063a277000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000700077000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 -- 031:ef4144600046900046c00046400048000000000000000000000000000000000000000000000000000000000000000000000000000000c00046000000a000460000007000460000009000460000000000000000005000480000000000000000005f4048400048e00046c00046900046000000000000000000000000000000000000000000000000000000000000000000900046000000700046000000900046000000c00046000000d00046000000900046000000d00046000000400048000000
 -- 032:4aa1ff0000004000ff0000004000d50000004000c30000004000ff0000004000ff0000004000df0000004000df0000004000ff0000004000ff0000004000df0000004000df0000004000ff0000004000ff0000004000ff4000ff4000ff4000ff4aa0ff0000004000ff0000004000d50000004000c30000004000ff0000004000ff0000004000df0000004000df0000004000ff0000004000ff0000004000df0000004000df0000004000ff0000004000ff0000004000df0000004000df000000
--- 033:9472c6000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 -- </PATTERNS2>
 
 -- <TRACKS>
@@ -2572,7 +2577,7 @@ end
 
 -- <TRACKS2>
 -- 000:1803004416007416004416008416009826000000000000000000000000000000000000000000000000000000000000000001ff
--- 001:b03000b03e00054f002d4f00495fc5516fc5996f00996bd7c57e10067e582200000000000000000000000000000000006e0000
+-- 001:b03000b03e00054f002d4f00495fc5516fc5996f00996bd7c57e10067e580000000000000000000000000000000000006e0000
 -- </TRACKS2>
 
 -- <FLAGS>
