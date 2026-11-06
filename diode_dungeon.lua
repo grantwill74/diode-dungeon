@@ -1619,6 +1619,12 @@ function State_InGame:tickPlaying()
     local destCol = colDir + self.friend.col
     local destRow = rowDir + self.friend.row
 
+    local s = self.friend.slide
+    if s and s.retreat then
+        destCol = self.friend.col
+        destRow = self.friend.row
+    end
+
     -- keep showing "not active yet" message until we step off teleporter
     if  self.message and self.message.text == Messages.NotActive.text and
         self.room:tileType(self.friend.col, self.friend.row) == TileType.Exit
@@ -1633,12 +1639,11 @@ function State_InGame:tickPlaying()
         self.friend:startSlide(destCol, destRow, MOVE_SLIDE_DUR)
     end
 
-    local moving = rowDir + colDir ~= 0
+    local moving = rowDir ~= 0 or colDir ~= 0 and
+        not (rowDir ~= 0 and colDir ~= 0)
 
     -- switch slide directions?
-    if  self.friend.slide and
-        (self.friend.slide.destCol ~= destCol or
-        self.friend.slide.destRow ~= destRow) and
+    if  s and (s.destCol ~= destCol or s.destRow ~= destRow) and
         moving
     then
         self.friend.slide:flip()
@@ -1651,7 +1656,6 @@ function State_InGame:tickPlaying()
 
     self.friend:tick()
 
-    local s = self.friend.slide
     if s and moving then
         s:tick()
         if s:finished() then
