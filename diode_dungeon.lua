@@ -652,8 +652,6 @@ end
 ---Information needed to retrieve a room from the map
 ---@class RoomInfo
 ---@field pageNo integer
----@field screenCol integer
----@field screenRow integer
 ---@field x integer
 ---@field y integer
 ---@field w integer
@@ -668,10 +666,10 @@ end
 
 ---@type RoomInfo[]
 MapRooms = {
-    {name='Entryway', screenCol=1, screenRow=0, pageNo=0, x=9, y=4, w=13, h=7},
+    {name='Entryway', pageNo=0, x=39, y=4, w=13, h=7},
     --todo: use absolute addressing
     --{name='Lemniscate', screenCol=9,}
-    {name='Roundabout', screenCol=2, screenRow=0, pageNo=0, x=5, y=3, w=19, h=11}
+    {name='Roundabout', pageNo=0, x=65, y=3, w=19, h=11}
 }
 
 ---@type Level[]
@@ -690,8 +688,7 @@ function LoadMapRoom(n)
     local info = MapRooms[n]
     Inv(info ~= nil, "room not found")
     Inv(Pager.pageStates[PageIds.Map + 1] == info.pageNo, 'wrong page loaded for room')
-    local tlx, tly = ScreenCoords(info.screenCol, info.screenRow)
-    return Room.fromMap(info.name, tlx + info.x, tly + info.y, info.w, info.h)
+    return Room.fromMap(info.name, info.x, info.y, info.w, info.h)
 end
 
 SFX_MAX_VOL = 15
