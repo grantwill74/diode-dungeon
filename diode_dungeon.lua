@@ -1602,10 +1602,6 @@ function State_InGame:getInputDir()
         colDir, rowDir = 0, 0
     end
 
-    local anim = (DirAnims[colDir] or {})[rowDir] or Anims.idleS
-    if not self.friend.anim or anim ~= self.friend.anim.anim then
-        self.friend:playAnim(anim)
-    end
 
     return colDir, rowDir
 end
@@ -1619,44 +1615,36 @@ function State_InGame:tickPlaying()
     local destCol = colDir + self.friend.col
     local destRow = rowDir + self.friend.row
 
-    local s = self.friend.slide
-    if s and s.retreat then
-        destCol = self.friend.col
-        destRow = self.friend.row
-    end
-
     -- keep showing "not active yet" message until we step off teleporter
     if  self.message and self.message.text == Messages.NotActive.text and
-        self.room:tileType(self.friend.col, self.friend.row) == TileType.Exit
+    self.room:tileType(self.friend.col, self.friend.row) == TileType.Exit
     then
         self.message.timeLeft = Messages.NotActive.timeLeft
     end
 
     local maybeDest = self.room:tileInfo(destCol, destRow)
 
-
     if (colDir ~= 0 or rowDir ~= 0) and maybeDest:enterable() and not self.friend.slide then
         self.friend:startSlide(destCol, destRow, MOVE_SLIDE_DUR)
     end
+    local s = self.friend.slide
 
-    local moving = rowDir ~= 0 or colDir ~= 0 and
-        not (rowDir ~= 0 and colDir ~= 0)
-
-    -- switch slide directions?
-    if  s and (s.destCol ~= destCol or s.destRow ~= destRow) and
-        moving
-    then
-        self.friend.slide:flip()
+    local animColDir = (s and (s.destCol - self.friend.col)) or colDir
+    local animRowDir = (s and (s.destRow - self.friend.row)) or rowDir
+    local anim = (DirAnims[animColDir] or {})[animRowDir] or Anims.idleS
+    if not self.friend.anim or anim ~= self.friend.anim.anim then
+        self.friend:playAnim(anim)
     end
+    --if s and (destCol ~= s.destCol or destRow ~= s.destRow) then
+    --    self.friend.slide = nil
+    --    s = nil
+    --end
 
-    local slideCanComplete =
-        self.friend.slide and
-        not self.friend.slide.retreat and
-        moving
+    local slideCanComplete = not not s
 
     self.friend:tick()
 
-    if s and moving then
+    if s then
         s:tick()
         if s:finished() then
             self.friend.row = s.destRow
