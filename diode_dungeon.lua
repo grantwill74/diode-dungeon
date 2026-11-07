@@ -667,7 +667,6 @@ end
 ---@type RoomInfo[]
 MapRooms = {
     {name='Entryway', pageNo=0, x=31, y=1, w=13, h=7},
-    --todo: use absolute addressing
     {name='Lemniscate', pageNo=0, x=45, y=1, w=13, h=12},
     {name='Roundabout', pageNo=0, x=60, y=1, w=19, h=11}
 }
@@ -1399,7 +1398,11 @@ function State_InGame:nextRoomOrFinishLevel()
 
     if self.roomNo > #self.level.rooms then
         return State_LevelComplete.new(
-            self.levelTime, self.touchCount, self.levelRestarts)
+            self.level.name,
+            self.levelTime,
+            self.touchCount,
+            self.levelRestarts
+        )
     end
 
     -- self.phase = 'playing'
@@ -1907,6 +1910,7 @@ end
 
 ---@class State_LevelComplete : AppState
 ---@field levelComplete Text
+---@field levelName Text
 ---@field timeTaken Text
 ---@field timeTakenAmount Text
 ---@field diodesTouched Text
@@ -1917,13 +1921,15 @@ end
 ---@field stateTime integer
 State_LevelComplete = setmetatable({}, {__index = AppState})
 
+---@param levelName string
 ---@param timeTaken integer
 ---@param diodesTouched integer
 ---@param nRestarts integer
 ---@return State_LevelComplete
-function State_LevelComplete.new(timeTaken, diodesTouched, nRestarts)
+function State_LevelComplete.new(levelName, timeTaken, diodesTouched, nRestarts)
     local self = setmetatable({}, {__index = State_LevelComplete})
-    self.levelComplete = Text.new("Level Complete")
+    self.levelComplete = Text.new("Level Complete: ")
+    self.levelName = Text.new(levelName)
     self.timeTaken = Text.new("Time Taken: ")
     self.timeTakenAmount = Text.new(FormatTimeDuration(timeTaken))
     self.diodesTouched = Text.new("Diode Touches: ")
@@ -1956,7 +1962,9 @@ function State_LevelComplete:draw()
     print(self.levelComplete.text,
         (SCRN_W_px - self.levelComplete.w) / 2,
         LEVEL_COMPLETE_TITLE_OFFY, Pal.White)
-    local offY = LEVEL_COMPLETE_TITLE_OFFY + TILE_H * 2
+    local offY = LEVEL_COMPLETE_TITLE_OFFY + TILE_H
+    print(self.levelName.text, (SCRN_W_px - self.levelName.w) / 2, offY, Pal.White)
+    offY = offY + TILE_H * 2
     local timeTakenX = (SCRN_W_px - self.timeTaken.w - self.timeTakenAmount.w) / 2
     print(self.timeTaken.text, timeTakenX, offY, Pal.White)
     print(self.timeTakenAmount.text, timeTakenX + self.timeTaken.w, offY, Pal.Yellow)
