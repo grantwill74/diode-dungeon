@@ -9,6 +9,7 @@
 --- system constants
 
 DEV = true
+CheatsEnabled = DEV
 
 SCRN_W_px = 240
 SCRN_H_px = 136
@@ -1373,18 +1374,10 @@ function State_InGame.new(level)
     self:startSpawning()
     self:nowEntering()
 
-    local roomPixW = self.room.w * TILE_W
-    local roomPixH = self.room.h * TILE_H
-    self.sx = (SCRN_W_px - roomPixW) / 2
-    self.sy = (SCRN_H_px - roomPixH - STATUS_H) / 2
-
     return self
 end
 
 function State_InGame:resetRoom()
-    -- for now: hardcoded
-    -- self.room = Room.fromMap(15, 2, 13, 11)
-    -- self.room = Room.fromMap(SCRN_W_tl + 9, 4, 8, 7)
     self.room = LoadMapRoom(self.level.rooms[self.roomNo])
     local tlx, tly = ScreenCoords(0, 0)
     self.room:render(tlx, tly)
@@ -1393,6 +1386,11 @@ function State_InGame:resetRoom()
     self.roomTime = 0
     self.teleporterActiveTime = nil
     self.teleporterWarp = Entity.new(self.room.exitCol, self.room.exitRow, 1)
+
+    local roomPixW = self.room.w * TILE_W
+    local roomPixH = self.room.h * TILE_H
+    self.sx = (SCRN_W_px - roomPixW) / 2
+    self.sy = (SCRN_H_px - roomPixH - STATUS_H) / 2
 end
 
 ---@return AppState|nil
@@ -1755,8 +1753,28 @@ function State_InGame:tickDebrief()
     end
 end
 
+Keys = {
+    L = 12,
+    Shift = 64,
+}
+
+---@alias InGameCheat 'skip_level'
+---@return InGameCheat|nil
+function State_InGame:checkCheat()
+    if not CheatsEnabled then return end
+
+    if key(Keys.Shift) and keyp(Keys.L) then
+        return 'skip_level'
+    end
+end
+
 function State_InGame:tick()
     local returnState = nil
+
+    local cheat = self:checkCheat()
+    if cheat == 'skip_level' then
+        return self:nextRoomOrFinishLevel()
+    end
 
     if self.phase == 'playing' then
         self:tickPlaying()
