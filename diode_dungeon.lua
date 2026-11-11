@@ -720,8 +720,8 @@ RandomTx = {
     back = 1,
 }
 
--- RNG penalty factor for hugging a wall
-WALL_HUG_PEN = 0.1
+-- RNG penalty factor for hugging an existing path
+PATH_HUG_PEN = 0.25
 
 ---@alias RangeInc {lo: integer, hi: integer} 
 
@@ -734,24 +734,119 @@ RandomDiff = {
     Dire = {lo=150, hi=250}
 }
 
+---@alias Dir [integer, integer]
+---@type table<string, Dir>
+Dirs = {
+    N = {0, -1},
+    E = {1, 0},
+    S = {0, 1},
+    W = {-1, 0}
+}
+
+---@param dir Dir
+---@return Dir
+function RotLeft(dir)
+    return {dir[2], -dir[1]}
+end
+
+---@param dir Dir
+---@return Dir
+function RotRight(dir)
+    return {-dir[2], dir[1]}
+end
+
 ---@param seed integer
 ---@return nil
 function GenerateRandomRoom(seed, lenRange)
     math.randomseed(seed)
     local pathLen = math.random(lenRange.lo, lenRange.hi)
+    local roomInfo = MapRooms[RandomMapIndex]
+    if type(seed) == 'number' then
+        roomInfo.name = string.format('Random %x', seed)
+    elseif type(seed) == 'string' then
+        error('for now, seed must be number. later hash it.')
+    end
 
-    MapRooms[RandomMapIndex].name = 'Random ' .. ToS(seed)
+    local tlx = MapRooms[RandomMapIndex].x
+    local tly = MapRooms[RandomMapIndex].y
 
-    -- put the start at 0,0
-    -- randomly wind around to form a room
+    -- touch count array. Will be used to generate map tiles later.
+    local diodes = {}
+    for r=0,ROOM_MAX_HEIGHT-1 do
+        diodes[r] = {}
+        for c=0,ROOM_MAX_WIDTH-1 do
+            diodes[r][c] = 0
+        end
+    end
+
+    local startCol = math.random(0, ROOM_MAX_WIDTH - 1)
+    local startRow = math.random(0, ROOM_MAX_HEIGHT - 1)
+
     local minRow = 0
     local minCol = 0
     local maxRow = 0
     local maxCol = 0
 
-    for i=1,pathLen do
-        local northPossible = false
+    local curCol = startCol
+    local curRow = startRow
+    ---@type Dir
+    local curDir = Dirs[math.random(1,4)]
+
+    for _=1,pathLen do
+        diodes[curRow][curCol] = math.min(diodes[curRow][curCol] + 1, 4)
+
+        local forwardDir = curDir
+        local leftDir = RotLeft(curDir)
+        local rightDir = RotRight(curDir)
+        local backDir = RotLeft(leftDir)
+
+        local forwardPos = {curCol + forwardDir[1], curRow + forwardDir[2]}
+        local leftPos = {curCol + leftDir[1], curRow + leftDir[2]}
+        local rightPos = {curCol + rightDir[1], curRow + rightDir[2]}
+        local backPos = {curCol + backDir[1], curRow + backDir[2]}
+
+        local forwardInBounds =
+            forwardPos[1] >= 0 and forwardPos[1] < ROOM_MAX_WIDTH and
+            forwardPos[2] >= 0 and forwardPos[2] < ROOM_MAX_HEIGHT
+        local leftInBounds =
+            leftPos[1] >= 0 and leftPos[1] < ROOM_MAX_WIDTH and
+            leftPos[2] >= 0 and leftPos[2] < ROOM_MAX_HEIGHT
+        local rightInBounds =
+            rightPos[1] >= 0 and rightPos[1] < ROOM_MAX_WIDTH and
+            rightPos[2] >= 0 and rightPos[2] < ROOM_MAX_HEIGHT
+        local backInBounds =
+            backPos[1] >= 0 and backPos[1] < ROOM_MAX_WIDTH and
+            backPos[2] >= 0 and backPos[2] < ROOM_MAX_HEIGHT
+
+        local forwardWeight = (forwardInBounds and 1 or 0) * RandomTx.forward
+        local leftWeight = (leftInBounds and 1 or 0) * RandomTx.left
+        local rightWeight = (rightInBounds and 1 or 0) * RandomTx.right
+        local backWeight = (backInBounds and 1 or 0) * RandomTx.back
+        local total = forwardWeight + leftWeight + rightWeight + backWeight
+
+        local randomStep = math.random() * total
+        if randomStep < forwardWeight then
+            curCol = forwardPos[1]
+            curRow = forwardPos[2]
+        elseif randomStep < forwardWeight + leftWeight then
+            curCol = leftPos[1]
+            curRow = leftPos[2]
+        elseif randomStep < forwardWeight + leftWeight + rightWeight then
+            curCol = rightPos[1]
+            curRow = rightPos[2]
+        else
+            curCol = backPos[1]
+            curRow = backPos[2]
+        end
+
+        minRow = math.min(minRow, curRow)
+        minCol = math.min(minCol, curCol)
+        maxRow = math.max(maxRow, curRow)
+        maxCol = math.max(maxCol, curCol)
     end
+
+    -- record room information
+    -- TODO
 end
 
 
