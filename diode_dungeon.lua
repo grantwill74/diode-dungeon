@@ -611,7 +611,8 @@ Songs = {
     Bgm1 = {page=1, track=0},
     Bgm2 = {page=1, track=1},
     Fanfare = {page=2, track=0},
-    Bgm3 = {page=2, track=1}
+    Bgm3 = {page=2, track=1},
+    Bgm4 = {page=2, track=2}
 }
 
 ---@type Song|nil
@@ -660,6 +661,7 @@ end
 
 --- A level is a collection of rooms played in series
 ---@class Level
+---@field specialCategory 'random'|nil
 ---@field name string
 ---@field rooms integer[]
 ---@field bgm Song
@@ -675,7 +677,7 @@ MapRooms = {
     {name='Confusing Web', pageNo=0, x=80, y=15, w=14, h=11},
     {name='Coda', pageNo=0, x=45, y=14, w=13, h=12},
 
-    {name='Wounded Duck', pageNo=0, x=31, y=18, w=13, h=13},
+    {name='Spiraling Duck', pageNo=0, x=31, y=18, w=13, h=13},
 
     -- the random room is stored in the bottom right corner of the map
     {
@@ -709,6 +711,7 @@ Levels = {
         name='Random Room(s)',
         rooms = {RandomMapIndex},
         bgm=Songs.Bgm1,
+        specialCategory='random'
     }
 }
 
@@ -743,6 +746,13 @@ Dirs = {
     W = {-1, 0}
 }
 
+DirsArr = {
+    {0, -1},
+    {1, 0},
+    {0, 1},
+    {-1, 0}
+}
+
 ---@param dir Dir
 ---@return Dir
 function RotLeft(dir)
@@ -772,25 +782,25 @@ function GenerateRandomRoom(seed, lenRange)
 
     -- touch count array. Will be used to generate map tiles later.
     local diodes = {}
-    for r=0,ROOM_MAX_HEIGHT-1 do
+    for r=1,ROOM_MAX_HEIGHT do
         diodes[r] = {}
-        for c=0,ROOM_MAX_WIDTH-1 do
+        for c=1,ROOM_MAX_WIDTH do
             diodes[r][c] = 0
         end
     end
 
-    local startCol = math.random(0, ROOM_MAX_WIDTH - 1)
-    local startRow = math.random(0, ROOM_MAX_HEIGHT - 1)
+    local startCol = math.random(2, ROOM_MAX_WIDTH - 1)
+    local startRow = math.random(2, ROOM_MAX_HEIGHT - 1)
 
-    local minRow = 0
-    local minCol = 0
-    local maxRow = 0
-    local maxCol = 0
+    local minRow = startRow
+    local minCol = startCol
+    local maxRow = startRow
+    local maxCol = startCol
 
     local curCol = startCol
     local curRow = startRow
     ---@type Dir
-    local curDir = Dirs[math.random(1,4)]
+    local curDir = DirsArr[math.random(1,4)]
 
     for _=1,pathLen do
         diodes[curRow][curCol] = math.min(diodes[curRow][curCol] + 1, 4)
@@ -806,17 +816,17 @@ function GenerateRandomRoom(seed, lenRange)
         local backPos = {curCol + backDir[1], curRow + backDir[2]}
 
         local forwardInBounds =
-            forwardPos[1] >= 0 and forwardPos[1] < ROOM_MAX_WIDTH and
-            forwardPos[2] >= 0 and forwardPos[2] < ROOM_MAX_HEIGHT
+            forwardPos[1] >= 1 and forwardPos[1] <= ROOM_MAX_WIDTH and
+            forwardPos[2] >= 1 and forwardPos[2] <= ROOM_MAX_HEIGHT
         local leftInBounds =
-            leftPos[1] >= 0 and leftPos[1] < ROOM_MAX_WIDTH and
-            leftPos[2] >= 0 and leftPos[2] < ROOM_MAX_HEIGHT
+            leftPos[1] >= 1 and leftPos[1] <= ROOM_MAX_WIDTH and
+            leftPos[2] >= 1 and leftPos[2] <= ROOM_MAX_HEIGHT
         local rightInBounds =
-            rightPos[1] >= 0 and rightPos[1] < ROOM_MAX_WIDTH and
-            rightPos[2] >= 0 and rightPos[2] < ROOM_MAX_HEIGHT
+            rightPos[1] >= 1 and rightPos[1] <= ROOM_MAX_WIDTH and
+            rightPos[2] >= 1 and rightPos[2] <= ROOM_MAX_HEIGHT
         local backInBounds =
-            backPos[1] >= 0 and backPos[1] < ROOM_MAX_WIDTH and
-            backPos[2] >= 0 and backPos[2] < ROOM_MAX_HEIGHT
+            backPos[1] >= 1 and backPos[1] <= ROOM_MAX_WIDTH and
+            backPos[2] >= 1 and backPos[2] <= ROOM_MAX_HEIGHT
 
         local forwardWeight = (forwardInBounds and 1 or 0) * RandomTx.forward
         local leftWeight = (leftInBounds and 1 or 0) * RandomTx.left
@@ -846,7 +856,35 @@ function GenerateRandomRoom(seed, lenRange)
     end
 
     -- record room information
-    -- TODO
+    roomInfo.x = tlx + minCol
+    roomInfo.y = tly + minRow
+    roomInfo.w = maxCol - minCol + 1
+    roomInfo.h = maxRow - minRow + 1
+
+    -- construct a room
+    local room = Room.new(roomInfo.name, roomInfo.w, roomInfo.h)
+    for r=1, roomInfo.h do
+        for c=1, roomInfo.w do
+            -- subtract the bounding box from the original diode grid
+            -- to map to tiles in the room structure
+            local count = diodes[minRow + r - 1][minCol + c - 1]
+            local tile =
+                (count == 0) and TileType.Floor or
+                (count == 1) and TileType.Diode1 or
+                (count == 2) and TileType.Diode2 or
+                (count == 3) and TileType.Diode3 or
+                TileType.Floor
+            room:setCell(c, r, tile)
+        end
+    end
+
+    -- set the start and finish
+    room:setCell(startCol, startRow, TileType.Start)
+    room:setCell(curCol, curRow, TileType.Exit)
+
+    -- future: snazz the room up?
+
+    room:render(roomInfo.x, roomInfo.y)
 end
 
 
@@ -1460,7 +1498,7 @@ end
 
 function State_MainMenu:tick()
     if MouseLeftJustReleased then
-        return State_InGame.new(Levels[1])
+        return State_InGame.new(Levels[3])
     end
 end
 
@@ -1529,7 +1567,6 @@ function State_InGame.new(level)
     self.levelTime = 0
     self.levelNameText = Text.new(level.name)
     self.roomNo = 0
-    -- self.room = LoadMapRoom(self.level.rooms[self.roomNo])
     self.levelRestarts = 0
     self.roomRestarts = 0
     self.touchCount = 0
@@ -1576,6 +1613,11 @@ function State_InGame:nextRoomOrFinishLevel()
 
     -- self.phase = 'playing'
     -- self.room = LoadMapRoom(self.level.rooms[self.roomNo])
+    local levelCatagory = self.level.specialCategory
+    if levelCatagory and levelCatagory == 'random' then
+        GenerateRandomRoom(123, RandomDiff.Easy)
+    end
+
     self:resetRoom()
     self:startSpawning()
     self:nowEntering()
@@ -1592,7 +1634,7 @@ function State_InGame:nowEntering()
 end
 
 function State_InGame:enter()
-    QueueSong(Songs.Bgm3)
+    QueueSong(Songs.Bgm4)
     -- Pager.sync(PageMasks.Music, Songs.Bgm3.page, false)
 end
 
