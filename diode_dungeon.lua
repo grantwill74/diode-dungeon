@@ -341,6 +341,8 @@ end
 ---@field exitRow integer
 Room = {}
 
+-- TODO: make max touches and nDiodes be computed on room load
+
 ROOM_MAX_WIDTH = SCRN_W_tl
 ROOM_MAX_HEIGHT = SCRN_H_tl - 1
 
@@ -768,11 +770,11 @@ end
 ---@param seed integer
 ---@return nil
 function GenerateRandomRoom(seed, lenRange)
-    math.randomseed(seed)
     local pathLen = math.random(lenRange.lo, lenRange.hi)
     local roomInfo = MapRooms[RandomMapIndex]
     if type(seed) == 'number' then
         roomInfo.name = string.format('Random %x', seed)
+        math.randomseed(seed)
     elseif type(seed) == 'string' then
         error('for now, seed must be number. later hash it.')
     end
@@ -816,23 +818,32 @@ function GenerateRandomRoom(seed, lenRange)
         local backPos = {curCol + backDir[1], curRow + backDir[2]}
 
         local forwardInBounds =
-            forwardPos[1] >= 1 and forwardPos[1] <= ROOM_MAX_WIDTH and
-            forwardPos[2] >= 1 and forwardPos[2] <= ROOM_MAX_HEIGHT
+            forwardPos[1] >= 2 and forwardPos[1] <= ROOM_MAX_WIDTH - 1 and
+            forwardPos[2] >= 2 and forwardPos[2] <= ROOM_MAX_HEIGHT - 1 and
+            not (forwardPos[1] == startCol and forwardPos[2] == startRow)
         local leftInBounds =
-            leftPos[1] >= 1 and leftPos[1] <= ROOM_MAX_WIDTH and
-            leftPos[2] >= 1 and leftPos[2] <= ROOM_MAX_HEIGHT
+            leftPos[1] >= 2 and leftPos[1] <= ROOM_MAX_WIDTH - 1 and
+            leftPos[2] >= 2 and leftPos[2] <= ROOM_MAX_HEIGHT - 1 and
+            not (leftPos[1] == startCol and leftPos[2] == startRow)
         local rightInBounds =
-            rightPos[1] >= 1 and rightPos[1] <= ROOM_MAX_WIDTH and
-            rightPos[2] >= 1 and rightPos[2] <= ROOM_MAX_HEIGHT
+            rightPos[1] >= 2 and rightPos[1] <= ROOM_MAX_WIDTH - 1 and
+            rightPos[2] >= 2 and rightPos[2] <= ROOM_MAX_HEIGHT - 1 and
+            not (rightPos[1] == startCol and rightPos[2] == startRow)
         local backInBounds =
-            backPos[1] >= 1 and backPos[1] <= ROOM_MAX_WIDTH and
-            backPos[2] >= 1 and backPos[2] <= ROOM_MAX_HEIGHT
+            backPos[1] >= 2 and backPos[1] <= ROOM_MAX_WIDTH - 1 and
+            backPos[2] >= 2 and backPos[2] <= ROOM_MAX_HEIGHT - 1 and
+            not (backPos[1] == startCol and backPos[2] == startRow)
 
         local forwardWeight = (forwardInBounds and 1 or 0) * RandomTx.forward
         local leftWeight = (leftInBounds and 1 or 0) * RandomTx.left
         local rightWeight = (rightInBounds and 1 or 0) * RandomTx.right
         local backWeight = (backInBounds and 1 or 0) * RandomTx.back
         local total = forwardWeight + leftWeight + rightWeight + backWeight
+
+        -- the only way this could happen is if the current tile is blocked on
+        -- all sides. but even in a corner with the teleporter next to it there
+        -- is still a way back.
+        Inv(total > 0, "no move possible")
 
         local randomStep = math.random() * total
         if randomStep < forwardWeight then
@@ -856,8 +867,8 @@ function GenerateRandomRoom(seed, lenRange)
     end
 
     -- record room information
-    roomInfo.x = tlx + minCol
-    roomInfo.y = tly + minRow
+    roomInfo.x = tlx + minCol - 1 -- min col is 1 indexed, so subtract 1
+    roomInfo.y = tly + minRow - 1 -- ditto
     roomInfo.w = maxCol - minCol + 1
     roomInfo.h = maxRow - minRow + 1
 
@@ -869,7 +880,7 @@ function GenerateRandomRoom(seed, lenRange)
             -- to map to tiles in the room structure
             local count = diodes[minRow + r - 1][minCol + c - 1]
             local tile =
-                (count == 0) and TileType.Floor or
+                (count == 0) and TileType.Empty or
                 (count == 1) and TileType.Diode1 or
                 (count == 2) and TileType.Diode2 or
                 (count == 3) and TileType.Diode3 or
@@ -878,13 +889,16 @@ function GenerateRandomRoom(seed, lenRange)
         end
     end
 
+    trace(ToS({roomInfo.w, roomInfo.h, curCol, minCol, curRow, minRow}))
     -- set the start and finish
-    room:setCell(startCol, startRow, TileType.Start)
-    room:setCell(curCol, curRow, TileType.Exit)
+    room:setCell(startCol - minCol + 1, startRow - minRow + 1, TileType.Start)
+    room:setCell(curCol - minCol + 1, curRow - minRow + 1, TileType.Exit)
 
     -- future: snazz the room up?
 
     room:render(roomInfo.x, roomInfo.y)
+
+    -- TODO: start with bug hunt # 4
 end
 
 
