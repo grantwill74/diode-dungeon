@@ -332,16 +332,14 @@ end
 ---@field tlx integer   # top left col of the room in the map
 ---@field tly integer   # top left row of the room in the map
 ---@field cells TileType[][]
----@field nTouches integer # total count of diode touches
----@field nDiodes integer  # total count of diodes
----@field maxTouches integer # total number of touches necessary
+---@field touchesLeft integer
+---@field nDiodes integer
+---@field maxTouches integer # the largest number of diode touches that could be made on the room
 ---@field startCol integer
 ---@field startRow integer
 ---@field exitCol integer
 ---@field exitRow integer
 Room = {}
-
--- TODO: make max touches and nDiodes be computed on room load
 
 ROOM_MAX_WIDTH = SCRN_W_tl
 ROOM_MAX_HEIGHT = SCRN_H_tl - 1
@@ -413,7 +411,7 @@ function Room.new(name, w, h)
     self.exitRow = -1
     self.name = name
     self.cells = {}
-    self.nTouches = 0
+    self.touchesLeft = 0
     self.maxTouches = 0
     self.nDiodes = 0
     for row=1,h do
@@ -454,16 +452,9 @@ function Room.fromMap(name, x, y, w, h)
                 room.exitCol = col
                 room.exitRow = row
             end
-            if tileType == TileType.Diode1 then
-                room.maxTouches = room.maxTouches + 1
-                room.nDiodes = room.nDiodes + 1
-            elseif tileType == TileType.Diode2 then
-                room.maxTouches = room.maxTouches + 2
-                room.nDiodes = room.nDiodes + 1
-            elseif tileType == TileType.Diode3 then
-                room.maxTouches = room.maxTouches + 3
-                room.nDiodes = room.nDiodes + 1
-            end
+            room.touchesLeft = room.touchesLeft + TileNTouches(tileType)
+            room.nDiodes = room.nDiodes + (TileIsDiode(tileType) and 1 or 0)
+            room.maxTouches = math.max(room.maxTouches, room.touchesLeft)
         end
     end
     return room
@@ -534,12 +525,43 @@ function Room:roomCoordsToWorld(col, row)
     return col - 1 + self.tlx, row - 1 + self.tly
 end
 
+---@param tileType TileType
+---@return integer
+function TileNTouches(tileType)
+    return tileType == TileType.Diode3 and 3 or
+           tileType == TileType.Diode2 and 2 or
+           tileType == TileType.Diode1 and 1 or 0
+end
+
+---@param tileType TileType
+---@return boolean
+function TileIsDiode(tileType)
+    return tileType == TileType.Diode1 or
+        tileType == TileType.Diode2 or
+        tileType == TileType.Diode3
+end
+
 function Room:setCell(col, row, tileType)
     Inv(col >= 1 and col <= self.w, "room: column out of bounds")
     Inv(row >= 1 and row <= self.h, "room: row out of bounds")
     Inv(TileMeta[tileType] ~= nil, "room: unknown tile type")
     local formerType = self:tileType(col, row)
+    local formerNTouches = TileNTouches(formerType)
+    local formerIsDiode = TileIsDiode(formerType) and 1 or 0
+
     self.cells[row][col] = tileType
+    local nowNTouches = TileNTouches(tileType)
+    local nowIsDiode = TileIsDiode(tileType) and 1 or 0
+
+    local dTouches = nowNTouches - formerNTouches
+    local dDiode = nowIsDiode - formerIsDiode
+
+    self.touchesLeft = self.touchesLeft + dTouches
+    self.maxTouches = math.max(self.maxTouches, self.touchesLeft)
+    self.nDiodes = self.nDiodes + dDiode
+
+    Inv(self.touchesLeft >= 0, "cannot have fewer than 0 touches")
+
     ---@type integer|nil
     local spr = nil
 
@@ -595,7 +617,6 @@ function Room:touch(col, row)
     if Lightable(ttype) then
         Inv(tileInfo.becomes ~= nil, "room: unknown diode type")
         self:setCell(col, row, tileInfo.becomes)
-        self.nTouches = self.nTouches + 1
     end
 end
 
@@ -889,7 +910,6 @@ function GenerateRandomRoom(seed, lenRange)
         end
     end
 
-    trace(ToS({roomInfo.w, roomInfo.h, curCol, minCol, curRow, minRow}))
     -- set the start and finish
     room:setCell(startCol - minCol + 1, startRow - minRow + 1, TileType.Start)
     room:setCell(curCol - minCol + 1, curRow - minRow + 1, TileType.Exit)
@@ -1613,7 +1633,8 @@ end
 
 ---@return AppState|nil
 function State_InGame:nextRoomOrFinishLevel()
-    self.touchCount = self.touchCount + (self.room and self.room.nTouches or 0)
+    self.touchCount = self.touchCount +
+        (self.room and (self.room.maxTouches - self.room.touchesLeft) or 0)
     self.roomNo = self.roomNo + 1
 
     if self.roomNo > #self.level.rooms then
@@ -1890,7 +1911,7 @@ function State_InGame:tickPlaying()
             self.room:touch(self.friend.col, self.friend.row)
             -- sfx(Sfx.DiodeOn, 'C-3', 60, SfxChannel, 4)
         end
-        local teleporterEligible = self.room.nTouches >= self.room.maxTouches
+        local teleporterEligible = self.room.touchesLeft <= 0
 
         if deadly then
             self:startDying()
@@ -2077,7 +2098,8 @@ function State_InGame:drawDebrief()
     y = y + TILE_H
     print('Level time: '..FormatTimeDuration(self.levelTime), x, y, Pal.White)
     y = y + TILE_H
-    print('Diodes touched: '..ToS(self.room.nTouches), x, y, Pal.White)
+    print('Diodes touched: '..
+        ToS(self.room.maxTouches - self.room.touchesLeft), x, y, Pal.White)
     y = y + TILE_H
     print('Room restarts: '..ToS(self.roomRestarts), x, y, Pal.White)
     y = y + 2 * TILE_H
@@ -2131,7 +2153,12 @@ function State_InGame:draw()
         PalMapPoke(i, PAL_MAP_IDENTITY[i])
     end
 
-    self:drawStatusBar(self.room.nTouches / self.room.maxTouches)
+    local touchProp = 1
+    if self.room.maxTouches > 0 then
+        touchProp = (self.room.maxTouches - self.room.touchesLeft) /
+            self.room.maxTouches
+    end
+    self:drawStatusBar(touchProp)
 end
 
 ---@class State_LevelComplete : AppState
