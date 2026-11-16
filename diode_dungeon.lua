@@ -457,6 +457,10 @@ function Room.fromMap(name, x, y, w, h)
             room.maxTouches = math.max(room.maxTouches, room.touchesLeft)
         end
     end
+
+    Inv(room.startCol > 0 and room.startRow > 0, 'room: no starting tile')
+    Inv(room.exitCol > 0 and room.exitRow > 0, 'room: no exit tile')
+
     return room
 end
 
@@ -689,6 +693,9 @@ end
 ---@field rooms integer[]
 ---@field bgm Song
 
+RANDOM_ROOM_TILE_X = 210
+RANDOM_ROOM_TILE_Y = 119
+
 ---@type RoomInfo[]
 MapRooms = {
     {name='Entryway', pageNo=0, x=31, y=1, w=13, h=7},
@@ -706,8 +713,8 @@ MapRooms = {
     {
         name = 'Random Room', --to be overwritten
         pageNo = 0, -- fixed
-        x = 210, -- bottom corner (fixed)
-        y = 119, -- bottom corner (fixed)
+        x = RANDOM_ROOM_TILE_X, -- bottom corner (fixed)
+        y = RANDOM_ROOM_TILE_Y, -- bottom corner (fixed)
         w = ROOM_MAX_WIDTH,     -- overwrite when randomly generating
         h = ROOM_MAX_HEIGHT,    -- overwrite when randomly generating
     }
@@ -800,8 +807,8 @@ function GenerateRandomRoom(seed, lenRange)
     end
     local pathLen = math.random(lenRange.lo, lenRange.hi)
 
-    local tlx = MapRooms[RandomMapIndex].x
-    local tly = MapRooms[RandomMapIndex].y
+    local tlx = RANDOM_ROOM_TILE_X
+    local tly = RANDOM_ROOM_TILE_Y
 
     -- touch count array. Will be used to generate map tiles later.
     local diodes = {}
@@ -917,8 +924,6 @@ function GenerateRandomRoom(seed, lenRange)
     -- future: snazz the room up?
 
     room:render(roomInfo.x, roomInfo.y)
-
-    -- TODO: start with bug hunt # 4
 end
 
 
@@ -1650,7 +1655,7 @@ function State_InGame:nextRoomOrFinishLevel()
     -- self.room = LoadMapRoom(self.level.rooms[self.roomNo])
     local levelCatagory = self.level.specialCategory
     if levelCatagory and levelCatagory == 'random' then
-        GenerateRandomRoom(123, RandomDiff.Easy)
+        GenerateRandomRoom(124, RandomDiff.Easy)
     end
 
     self:resetRoom()
