@@ -755,6 +755,8 @@ RandomTx = {
 
 -- RNG penalty factor for hugging an existing path
 PATH_HUG_PEN = 0.25
+-- RNG penalty factor for making floor tiles from diode3s
+MAKE_FLOOR_PEN = 0.1
 
 ---@alias RangeInc {lo: integer, hi: integer} 
 
@@ -866,6 +868,20 @@ function GenerateRandomRoom(seed, lenRange)
         local leftWeight = (leftInBounds and 1 or 0) * RandomTx.left
         local rightWeight = (rightInBounds and 1 or 0) * RandomTx.right
         local backWeight = (backInBounds and 1 or 0) * RandomTx.back
+
+        if diodes[forwardPos[2]][forwardPos[1]] == 3 then
+            forwardWeight = forwardWeight * MAKE_FLOOR_PEN
+        end
+        if diodes[leftPos[2]][leftPos[1]] == 3 then
+            leftWeight = leftWeight * MAKE_FLOOR_PEN
+        end
+        if diodes[rightPos[2]][rightPos[1]] == 3 then
+            rightWeight = rightWeight * MAKE_FLOOR_PEN
+        end
+        if diodes[backPos[2]][backPos[1]] == 3 then
+            backWeight = backWeight * MAKE_FLOOR_PEN
+        end
+
         local total = forwardWeight + leftWeight + rightWeight + backWeight
 
         -- the only way this could happen is if the current tile is blocked on
@@ -1655,7 +1671,7 @@ function State_InGame:nextRoomOrFinishLevel()
     -- self.room = LoadMapRoom(self.level.rooms[self.roomNo])
     local levelCatagory = self.level.specialCategory
     if levelCatagory and levelCatagory == 'random' then
-        GenerateRandomRoom(124, RandomDiff.Easy)
+        GenerateRandomRoom(125, RandomDiff.Easy)
     end
 
     self:resetRoom()
