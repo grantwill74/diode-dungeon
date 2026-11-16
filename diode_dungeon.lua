@@ -791,7 +791,6 @@ end
 ---@param seed integer
 ---@return nil
 function GenerateRandomRoom(seed, lenRange)
-    local pathLen = math.random(lenRange.lo, lenRange.hi)
     local roomInfo = MapRooms[RandomMapIndex]
     if type(seed) == 'number' then
         roomInfo.name = string.format('Random %x', seed)
@@ -799,6 +798,7 @@ function GenerateRandomRoom(seed, lenRange)
     elseif type(seed) == 'string' then
         error('for now, seed must be number. later hash it.')
     end
+    local pathLen = math.random(lenRange.lo, lenRange.hi)
 
     local tlx = MapRooms[RandomMapIndex].x
     local tly = MapRooms[RandomMapIndex].y
