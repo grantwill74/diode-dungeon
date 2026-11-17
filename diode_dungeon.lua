@@ -754,7 +754,7 @@ RandomTx = {
 }
 
 -- RNG penalty factor for hugging an existing path
-PATH_HUG_PEN = 0.5
+PATH_HUG_PEN = 0.75
 -- RNG penalty factor for making floor tiles from diode3s
 MAKE_FLOOR_PEN = 0.1
 
@@ -1689,7 +1689,7 @@ function State_InGame:nextRoomOrFinishLevel()
     -- self.room = LoadMapRoom(self.level.rooms[self.roomNo])
     local levelCatagory = self.level.specialCategory
     if levelCatagory and levelCatagory == 'random' then
-        GenerateRandomRoom(125, RandomDiff.Dire)
+        GenerateRandomRoom(2, RandomDiff.Medium)
     end
 
     self:resetRoom()
