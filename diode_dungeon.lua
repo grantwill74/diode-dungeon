@@ -754,7 +754,7 @@ RandomTx = {
 }
 
 -- RNG penalty factor for hugging an existing path
-PATH_HUG_PEN = 0.25
+PATH_HUG_PEN = 0.5
 -- RNG penalty factor for making floor tiles from diode3s
 MAKE_FLOOR_PEN = 0.1
 
@@ -864,22 +864,36 @@ function GenerateRandomRoom(seed, lenRange)
             backPos[2] >= 2 and backPos[2] <= ROOM_MAX_HEIGHT - 1 and
             not (backPos[1] == startCol and backPos[2] == startRow)
 
+        local leftNeigh = diodes[leftPos[2]][leftPos[1]] > 0
+        local rightNeigh = diodes[rightPos[2]][rightPos[1]] > 0
+        local backNeigh = diodes[backPos[2]][backPos[1]] > 0
+
         local forwardWeight = (forwardInBounds and 1 or 0) * RandomTx.forward
         local leftWeight = (leftInBounds and 1 or 0) * RandomTx.left
         local rightWeight = (rightInBounds and 1 or 0) * RandomTx.right
         local backWeight = (backInBounds and 1 or 0) * RandomTx.back
 
-        if diodes[forwardPos[2]][forwardPos[1]] == 3 then
+        if diodes[forwardPos[2]][forwardPos[1]] >= 3 then
             forwardWeight = forwardWeight * MAKE_FLOOR_PEN
         end
-        if diodes[leftPos[2]][leftPos[1]] == 3 then
+        if diodes[leftPos[2]][leftPos[1]] >= 3 then
             leftWeight = leftWeight * MAKE_FLOOR_PEN
         end
-        if diodes[rightPos[2]][rightPos[1]] == 3 then
+        if diodes[rightPos[2]][rightPos[1]] >= 3 then
             rightWeight = rightWeight * MAKE_FLOOR_PEN
         end
-        if diodes[backPos[2]][backPos[1]] == 3 then
+        if diodes[backPos[2]][backPos[1]] >= 3 then
             backWeight = backWeight * MAKE_FLOOR_PEN
+        end
+
+        if leftNeigh then
+            leftWeight = leftWeight * PATH_HUG_PEN
+        end
+        if rightNeigh then
+            rightWeight = rightWeight * PATH_HUG_PEN
+        end
+        if backNeigh then
+            backWeight = backWeight * PATH_HUG_PEN
         end
 
         local total = forwardWeight + leftWeight + rightWeight + backWeight
@@ -896,12 +910,16 @@ function GenerateRandomRoom(seed, lenRange)
         elseif randomStep < forwardWeight + leftWeight then
             curCol = leftPos[1]
             curRow = leftPos[2]
+            curDir = RotLeft(curDir)
         elseif randomStep < forwardWeight + leftWeight + rightWeight then
             curCol = rightPos[1]
             curRow = rightPos[2]
+            curDir = RotRight(curDir)
         else
             curCol = backPos[1]
             curRow = backPos[2]
+            curDir = RotLeft(curDir)
+            curDir = RotLeft(curDir)
         end
 
         minRow = math.min(minRow, curRow)
@@ -1671,7 +1689,7 @@ function State_InGame:nextRoomOrFinishLevel()
     -- self.room = LoadMapRoom(self.level.rooms[self.roomNo])
     local levelCatagory = self.level.specialCategory
     if levelCatagory and levelCatagory == 'random' then
-        GenerateRandomRoom(125, RandomDiff.Easy)
+        GenerateRandomRoom(125, RandomDiff.Dire)
     end
 
     self:resetRoom()
