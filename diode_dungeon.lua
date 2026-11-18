@@ -1017,6 +1017,7 @@ FootFall = {
 ---@field name string
 ---@field bases table<string, AnimBase>
 ---@field frames AnimFrame[]
+---@field haltAtEnd boolean
 Anim = {}
 
 
@@ -1024,8 +1025,9 @@ Anim = {}
 ---@param bases table<string, AnimBase>
 ---@param deltas AnimFrameDelta[]
 ---@param defaultDur integer # the default frame duration
+---@param haltAtEnd boolean|nil
 ---@return Anim
-function Anim.new(name, bases, deltas, defaultDur)
+function Anim.new(name, bases, deltas, defaultDur, haltAtEnd)
     local self = setmetatable({}, {__index = Anim})
     self.bases = bases
     self.name = name
@@ -1054,6 +1056,7 @@ function Anim.new(name, bases, deltas, defaultDur)
     end
 
     self.frames = frames
+    self.haltAtEnd = haltAtEnd or false
 
     return self
 end
@@ -1120,21 +1123,55 @@ Anims = {
             {},
             {
                 set = {
-                    body = {offy = 7},
                     head = {offy = 15},
                     ears = {offy = 22}
                 }
             },
             {
                 set = {
-                    body = {offy = 6},
                     head = {offy = 14},
                     ears = {offy = 21}
                 }
+            },
+            {
+                set = {
+                    head = {offy = 13},
+                    ears = {offy = 20}
+                }
+            },
+            {
+                set = {
+                    head = {offy = 12},
+                    ears = {offy = 19}
+                }
+            },
+            {
+                set = {
+                    head = {offy = 11},
+                    ears = {offy = 18}
+                }
+            },
+            {
+                set = {
+                    head = {offy = 10},
+                    ears = {offy = 17},
+                }
+            },
+            {
+                set = {
+                    head = {offy = 9},
+                    ears = {offy = 16}
+                }
+            },
+            {
+                set = {
+                    head = {offy = 8},
+                    ears = {offy = 15}
+                }
             }
         },
-        -- TODO: finish animation
-        30
+        2,
+        true
     )
     ,
     walkS = Anim.new(
@@ -1417,11 +1454,19 @@ end
 ---@return nil
 function AnimState:tick()
     local frame = self.anim.frames[self.curFrame]
+
     self.t = self.t + 1
     if self.t >= frame.dur then
-        self.curFrame = (self.curFrame % #self.anim.frames) + 1
+        self.curFrame = self.curFrame + 1
+        if self.curFrame > #self.anim.frames and not self.anim.haltAtEnd then
+            self.curFrame = 1
+        elseif self.curFrame > #self.anim.frames then
+            self.curFrame = #self.anim.frames
+        end
         self.t = 0
     end
+
+    -- TODO: fix
 end
 
 ---@return AnimFrame
@@ -1768,7 +1813,14 @@ Buttons = {
     Down = 1,
     Left = 2,
     Right = 3,
+    A = 4,
+    B = 5,
+    X = 6,
+    Y = 7,
 }
+
+CROUCH_KEY_1 = Buttons.A
+CROUCH_KEY_2 = Buttons.X
 
 ---@type table<integer, [integer, integer]>
 ButtonDirs = {
@@ -1776,6 +1828,8 @@ ButtonDirs = {
     [Buttons.Down] = {0, 1},
     [Buttons.Left] = {-1, 0},
     [Buttons.Right] = {1, 0},
+    [CROUCH_KEY_1] = {0, 0},
+    [CROUCH_KEY_2] = {0, 0},
 }
 
 -- map col -> row -> animation
@@ -1939,8 +1993,12 @@ end
 -- but so is not having it.
 SLIDE_CANCEL_DUR = 2 * MOVE_SLIDE_DUR / 3
 
+
 function State_InGame:tickPlaying()
     local colDir, rowDir = self:getInputDir()
+
+    local crouch = btn(CROUCH_KEY_1) or btn(CROUCH_KEY_2)
+
     local destCol = colDir + self.friend.col
     local destRow = rowDir + self.friend.row
 
@@ -1960,7 +2018,8 @@ function State_InGame:tickPlaying()
 
     local animColDir = (s and (s.destCol - self.friend.col)) or colDir
     local animRowDir = (s and (s.destRow - self.friend.row)) or rowDir
-    local anim = (DirAnims[animColDir] or {})[animRowDir] or Anims.idleS
+    local anim = (DirAnims[animColDir] or {})[animRowDir] or
+        (crouch and Anims.crouchS or Anims.idleS)
     if not self.friend.anim or anim ~= self.friend.anim.anim then
         self.friend:playAnim(anim)
     end
