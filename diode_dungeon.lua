@@ -2011,7 +2011,11 @@ function State_InGame:tickPlaying()
 
     local maybeDest = self.room:tileInfo(destCol, destRow)
 
-    if (colDir ~= 0 or rowDir ~= 0) and maybeDest:enterable() and not self.friend.slide then
+    if (colDir ~= 0 or rowDir ~= 0) and
+        maybeDest:enterable() and
+        not self.friend.slide and
+        not crouch
+    then
         self.friend:startSlide(destCol, destRow, MOVE_SLIDE_DUR)
     end
     local s = self.friend.slide
