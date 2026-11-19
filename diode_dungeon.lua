@@ -689,6 +689,7 @@ end
 --- A level is a collection of rooms played in series
 ---@class Level
 ---@field specialCategory 'random'|nil
+---@field seed integer|string|nil
 ---@field name string
 ---@field rooms integer[]
 ---@field bgm Song
@@ -741,8 +742,18 @@ Levels = {
         name='Random Room(s)',
         rooms = {RandomMapIndex},
         bgm=Songs.Bgm1,
-        specialCategory='random'
+        specialCategory='random',
+        seed=42
     }
+}
+
+RandomLevelIndex = #Levels
+
+LevelBgms = {
+    Songs.Bgm1,
+    Songs.Bgm2,
+    Songs.Bgm3,
+    Songs.Bgm4
 }
 
 -- transition distribution for new random room tiles.
@@ -958,6 +969,22 @@ function GenerateRandomRoom(seed, lenRange)
     -- future: snazz the room up?
 
     room:render(roomInfo.x, roomInfo.y)
+end
+
+
+function GenerateRandomLevel(seed)
+    Inv(type(seed) == 'number', "seed must be number for now")
+    math.randomseed(seed)
+
+    local randLevel = Levels[RandomLevelIndex]
+    randLevel.rooms = {
+        RandomMapIndex,
+        RandomMapIndex,
+        RandomMapIndex,
+        RandomMapIndex
+    }
+    randLevel.bgm = LevelBgms[math.random(1, #LevelBgms)]
+    randLevel.seed = seed
 end
 
 
@@ -1668,6 +1695,7 @@ function State_MainMenu.new()
 end
 
 function State_MainMenu:enter()
+    GenerateRandomLevel(123)
 end
 
 function State_MainMenu:leave()
@@ -1774,6 +1802,13 @@ function State_InGame:resetRoom()
     self.sy = (SCRN_H_px - roomPixH - STATUS_H) / 2
 end
 
+local DiffOrder = {
+    RandomDiff.Easy,
+    RandomDiff.Medium,
+    RandomDiff.Hard,
+    RandomDiff.Dire
+}
+
 ---@return AppState|nil
 function State_InGame:nextRoomOrFinishLevel()
     self.touchCount = self.touchCount +
@@ -1789,11 +1824,14 @@ function State_InGame:nextRoomOrFinishLevel()
         )
     end
 
+    
     -- self.phase = 'playing'
     -- self.room = LoadMapRoom(self.level.rooms[self.roomNo])
     local levelCatagory = self.level.specialCategory
     if levelCatagory and levelCatagory == 'random' then
-        GenerateRandomRoom(2, RandomDiff.Medium)
+        Inv(type(self.level.seed) == 'integer', "seed must be number for now")
+        GenerateRandomRoom(self.level.seed, RandomDiff.Medium)
+        -- TODO: fini
     end
 
     self:resetRoom()
