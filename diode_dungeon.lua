@@ -980,6 +980,7 @@ Sfx = {
     TeleporterActive = 52,
     Spawn = 53,
     Leave = 54,
+    Crouch = 55,
 }
 
 ---@type table<TileType, integer>
@@ -1018,6 +1019,7 @@ FootFall = {
 ---@field bases table<string, AnimBase>
 ---@field frames AnimFrame[]
 ---@field haltAtEnd boolean
+---@field drawOrder string[]
 Anim = {}
 
 
@@ -1026,8 +1028,9 @@ Anim = {}
 ---@param deltas AnimFrameDelta[]
 ---@param defaultDur integer # the default frame duration
 ---@param haltAtEnd boolean|nil
+---@param drawOrder string[]|nil
 ---@return Anim
-function Anim.new(name, bases, deltas, defaultDur, haltAtEnd)
+function Anim.new(name, bases, deltas, defaultDur, haltAtEnd, drawOrder)
     local self = setmetatable({}, {__index = Anim})
     self.bases = bases
     self.name = name
@@ -1057,6 +1060,15 @@ function Anim.new(name, bases, deltas, defaultDur, haltAtEnd)
 
     self.frames = frames
     self.haltAtEnd = haltAtEnd or false
+
+    if not drawOrder then
+        self.drawOrder = {}
+        for name, _ in pairs(bases) do
+            table.insert(self.drawOrder, name)
+        end
+    else
+        self.drawOrder = drawOrder
+    end
 
     return self
 end
@@ -1173,7 +1185,8 @@ Anims = {
             }
         },
         2,
-        true
+        true,
+        {"body","head","ears"}
     )
     ,
     walkS = Anim.new(
@@ -1606,7 +1619,8 @@ function Entity:draw(sx, sy)
 
     local entX, entY = self:baseTopLeftScreenCoords(sx, sy)
 
-    for _, base in pairs(frameData.bases) do
+    for _, base in ipairs(self.anim.anim.drawOrder) do
+        local base = frameData.bases[base]
         spr(
             base.sprId,
             entX + base.offx,
@@ -2027,6 +2041,9 @@ function State_InGame:tickPlaying()
         (crouch and Anims.crouchS or Anims.idleS)
     if not self.friend.anim or anim ~= self.friend.anim.anim then
         self.friend:playAnim(anim)
+        if anim == Anims.crouchS then
+            sfx(Sfx.Crouch, 'C-4', 60, SfxChannel)
+        end
     end
     --if s and (destCol ~= s.destCol or destRow ~= s.destRow) then
     --    self.friend.slide = nil
@@ -2884,6 +2901,7 @@ end
 -- 052:f020f020e020e000e000e000d040d040c040c000b000b000b040a04090408000800070006040604050404000300030002040104010400000000000005000005fcd00
 -- 053:1020102020202000200030003040404040404060506060606040704070408020802090209020a020a040b000b000b000c040c040d040d000e000e000580000e06d00
 -- 054:1020102020202000200030003040404040404020502060206040704070408060806090609020a020a040b000b000b000c040c040d040d000e000e000500000e06d00
+-- 055:3010502060308040a060c070e070f060f020f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000380000000000
 -- </SFX>
 
 -- <PATTERNS>
