@@ -1124,7 +1124,8 @@ Anims = {
             {
                 set = {
                     head = {offy = 15},
-                    ears = {offy = 22}
+                    ears = {offy = 22},
+                    body = {sprId = 438},
                 }
             },
             {
@@ -1148,7 +1149,8 @@ Anims = {
             {
                 set = {
                     head = {offy = 11},
-                    ears = {offy = 18}
+                    ears = {offy = 18},
+                    body = {sprId = 439},
                 }
             },
             {
@@ -1951,7 +1953,6 @@ MOUSE_DEAD_ZONE = TILE_W / 2
 
 ---@return number, number # col, row
 function State_InGame:getInputDir()
-    -- TODO use mouse input too
     local colDir, rowDir = 0, 0
     for _, id in pairs(Buttons) do
         local move = btn(id)
@@ -2796,6 +2797,8 @@ end
 -- 164:0000000000000ddd0dddddddeedddddceeeeddcceeeedd9c0eeeee9c0000eec0
 -- 177:000000000edaade0e0eaae0eefeddefefde00edf0ee00ee00ff00ff00ff00ff0
 -- 181:000000000ed88de0e0e88e0eefeddefeff0ee0ff0fe00ef00ff00ff000000000
+-- 182:00000000000000000deaaed0edeaaedeefeddefefde00edf0ee00ee00ff00ff0
+-- 183:000000000000000000000000000000000deaaed0edeaaedeefeddefefde00edf
 -- 192:0000006000600000006000000000000000006000000060000600000006000060
 -- 193:0060000000000000000060000000600006000000060000600000006000060000
 -- 194:0000600000006000060000000600006000000060000600000006000000000000
