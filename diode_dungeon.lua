@@ -1971,9 +1971,11 @@ function State_InGame:getInputDir()
     for _, id in pairs(Buttons) do
         local move = btn(id)
         if not move then goto continue end
+        local dir = ButtonDirs[id]
+        if not dir then goto continue end
 
-        colDir = colDir + ButtonDirs[id][1]
-        rowDir = rowDir + ButtonDirs[id][2]
+        colDir = colDir + dir[1]
+        rowDir = rowDir + dir[2]
 
         ::continue::
     end
