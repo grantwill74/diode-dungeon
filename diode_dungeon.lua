@@ -808,11 +808,11 @@ function RotRight(dir)
     return {-dir[2], dir[1]}
 end
 
----@param seed integer
+---@param seed integer|string
 ---@return nil
 function GenerateRandomRoom(seed, lenRange)
     local roomInfo = MapRooms[RandomMapIndex]
-    if type(seed) == 'number' then
+    if type(seed) == 'integer' then
         roomInfo.name = string.format('Random %x', seed)
         math.randomseed(seed)
     elseif type(seed) == 'string' then
@@ -1809,6 +1809,13 @@ local DiffOrder = {
     RandomDiff.Dire
 }
 
+local DiffNames = {
+    'Easy',
+    'Medium',
+    'Hard',
+    'Dire'
+}
+
 ---@return AppState|nil
 function State_InGame:nextRoomOrFinishLevel()
     self.touchCount = self.touchCount +
@@ -1824,14 +1831,15 @@ function State_InGame:nextRoomOrFinishLevel()
         )
     end
 
-    
     -- self.phase = 'playing'
     -- self.room = LoadMapRoom(self.level.rooms[self.roomNo])
     local levelCatagory = self.level.specialCategory
     if levelCatagory and levelCatagory == 'random' then
-        Inv(type(self.level.seed) == 'integer', "seed must be number for now")
-        GenerateRandomRoom(self.level.seed, RandomDiff.Medium)
-        -- TODO: fini
+        Inv(type(self.level.seed) == 'number', "seed must be number for now")
+        GenerateRandomRoom(self.level.seed, DiffOrder[self.roomNo])
+        local levelRoomNo = self.level.rooms[self.roomNo]
+        local room = MapRooms[levelRoomNo]
+        room.name = self.level.seed .. ": " .. DiffNames[self.roomNo]
     end
 
     self:resetRoom()
