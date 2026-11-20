@@ -1858,7 +1858,9 @@ function State_InGame:nowEntering()
 end
 
 function State_InGame:enter()
-    QueueSong(Songs.Bgm4)
+    math.randomseed(time())
+    QueueSong(LevelBgms[math.random(1, #LevelBgms)])
+    -- QueueSong(Songs.Bgm4)
     -- Pager.sync(PageMasks.Music, Songs.Bgm3.page, false)
 end
 
