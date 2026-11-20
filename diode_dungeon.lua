@@ -1881,8 +1881,8 @@ Buttons = {
     Y = 7,
 }
 
-CROUCH_KEY_1 = Buttons.A
-CROUCH_KEY_2 = Buttons.X
+CROUCH_KEY_1 = Buttons.X
+CROUCH_KEY_2 = Buttons.B
 
 ---@type table<integer, [integer, integer]>
 ButtonDirs = {
@@ -2057,10 +2057,25 @@ end
 SLIDE_CANCEL_DUR = 2 * MOVE_SLIDE_DUR / 3
 
 
+function MouseInRegion(x, y, w, h)
+    return
+        MouseX >= x and MouseX <= x + w and
+        MouseY >= y and MouseY <= y + h
+end
+
 function State_InGame:tickPlaying()
     local colDir, rowDir = self:getInputDir()
 
-    local crouch = btn(CROUCH_KEY_1) or btn(CROUCH_KEY_2)
+    local crouch =
+        btn(CROUCH_KEY_1) or btn(CROUCH_KEY_2) or
+        MouseInRegion(
+            CROUCH_BUTTON_X, CROUCH_BUTTON_Y,
+            CROUCH_BUTTON_W, CROUCH_BUTTON_H) and MouseLeft
+
+    if crouch then
+        colDir = 0
+        rowDir = 0
+    end
 
     local destCol = colDir + self.friend.col
     local destRow = rowDir + self.friend.row
@@ -2254,11 +2269,18 @@ function State_InGame:tick()
     return returnState
 end
 
-TELEPORT_POWER_BAR_WIDTH_PROP = 0.8
+CROUCH_BUTTON_W = TILE_W * 7
+CROUCH_BUTTON_H = TILE_H + 2
+CROUCH_BUTTON_X = 0
+CROUCH_BUTTON_Y = SCRN_H_px - CROUCH_BUTTON_H
+
+TELEPORT_POWER_BAR_WIDTH_PROP = 0.7
 TELEPORT_POWER_BAR_HEIGHT = TILE_H - 2
 TELEPORT_POWER_BAR_Y = SCRN_H_px - TILE_H + (TILE_H - TELEPORT_POWER_BAR_HEIGHT) / 2
 TELEPORT_POWER_BAR_WIDTH = SCRN_W_px * TELEPORT_POWER_BAR_WIDTH_PROP
-TELEPORT_POWER_BAR_X = (SCRN_W_px - TELEPORT_POWER_BAR_WIDTH) / 2
+TELEPORT_POWER_BAR_X =
+    (SCRN_W_px - TELEPORT_POWER_BAR_WIDTH) / 2
+    + CROUCH_BUTTON_W + CROUCH_BUTTON_X
 
 TELEPORTER_ACTIVE_PHASE = 30
 TELEPORTER_ACTIVE_LO_COLOR = Pal.Lime
@@ -2271,7 +2293,7 @@ TELEPORTER_ACTIVE_POS_X = TELEPORT_POWER_BAR_X +
     (TELEPORT_POWER_BAR_WIDTH - TELEPORTER_ACTIVE_TEXT_W) / 2
 
 ---@param percentFull number
-function State_InGame:drawStatusBar(percentFull)
+function State_InGame:drawStatusBar(percentFull)    
     if self.teleporterActiveTime then
         local loCycle = self.teleporterActiveTime < TELEPORTER_ACTIVE_LO_TIME
         local teleporterActiveTextColor = loCycle and TELEPORTER_ACTIVE_LO_COLOR or TELEPORTER_ACTIVE_HI_COLOR
@@ -2296,6 +2318,16 @@ function State_InGame:drawStatusBar(percentFull)
             Pal.Green
         )
     end
+
+    -- draw crouch command button
+    rect(
+        CROUCH_BUTTON_X,
+        CROUCH_BUTTON_Y,
+        CROUCH_BUTTON_W,
+        CROUCH_BUTTON_H,
+        Pal.DrkGray
+    )
+    print('Crouch (X)', CROUCH_BUTTON_X + 3, CROUCH_BUTTON_Y + 2, Pal.White)
 end
 
 function State_InGame:drawDebrief()
