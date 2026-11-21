@@ -2225,7 +2225,7 @@ end
 
 ---@return AppState|nil
 function State_InGame:tickDebrief()
-    if MouseLeftJustReleased or keyp() then
+    if MouseLeftJustReleased or btnp() > 0 or keyp() then
         return self:nextRoomOrFinishLevel()
     end
 end
@@ -2449,11 +2449,13 @@ end
 LEVEL_COMPLETE_PRESS_ANYTHING_PHASE = 60
 function State_LevelComplete:tick()
     self.stateTime = (self.stateTime + 1) % (LEVEL_COMPLETE_PRESS_ANYTHING_PHASE * 2)
-    if MouseLeftJustReleased then
+    if self.stateTime > LEVEL_COMPLETE_PRESS_ANYTHING_PHASE and
+        (MouseLeftJustReleased or keyp() or btnp() > 0)
+    then
         return State_MainMenu.new()
     end
 end
-
+    
 LEVEL_COMPLETE_TITLE_OFFY = 24
 
 function State_LevelComplete:draw()
