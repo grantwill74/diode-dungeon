@@ -2011,7 +2011,7 @@ function State_InGame:startDebrief()
 end
 
 MOVE_SLIDE_DUR = 13
-MOUSE_DEAD_ZONE = TILE_W / 2
+MOUSE_DEAD_ZONE = TILE_W / 4
 
 ---@return number, number # col, row
 function State_InGame:getInputDir()
