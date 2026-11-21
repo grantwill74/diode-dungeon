@@ -812,7 +812,7 @@ end
 ---@return nil
 function GenerateRandomRoom(seed, lenRange)
     local roomInfo = MapRooms[RandomMapIndex]
-    if type(seed) == 'integer' then
+    if type(seed) == 'number' then
         roomInfo.name = string.format('Random %x', seed)
         math.randomseed(seed)
     elseif type(seed) == 'string' then
