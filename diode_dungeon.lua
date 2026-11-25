@@ -1692,7 +1692,7 @@ State_MainMenu = setmetatable({}, {__index = AppState})
 TITLE_FRIEND_SPR = 10
 TITLE_FRIEND_TW = 4
 TITLE_FRIEND_TH = 7
-TITLE_FRIEND_PX = 80
+TITLE_FRIEND_PX = 160
 TITLE_FRIEND_PY = 50
 
 TITLE_FRIEND_HAT_SPR = 133
@@ -1702,6 +1702,31 @@ TITLE_FRIEND_HAT_OFFX = -8
 TITLE_FRIEND_HAT_OFFY = -8
 
 TITLE_TILE_PAGE = 1
+
+TITLE_WALL_SPR = 192
+TITLE_WALL_TW = 4
+TITLE_WALL_TH = 4
+TITLE_WALL_PW = TITLE_WALL_TW * 4
+TITLE_WALL_PH = TITLE_WALL_TH * 4
+TITLE_WALL_V_T = 96
+TITLE_WALL_U_L = 0
+TITLE_WALL_V_B = 128
+TITLE_WALL_U_R = 32
+
+TITLE_WALL_TL_X, TITLE_WALL_TL_Y = 146, 72
+TITLE_WALL_BACK_DIST = 64
+TITLE_WALL_FRONT_HEIGHT = 100
+TITLE_WALL_BACK_HEIGHT = TITLE_WALL_FRONT_HEIGHT / TITLE_WALL_BACK_DIST
+TITLE_WALL_FRONT_DIST = 1
+TITLE_WALL_BL_X, TITLE_WALL_BL_Y =
+    TITLE_WALL_TL_X,
+    TITLE_WALL_TL_Y + TITLE_WALL_BACK_HEIGHT
+TITLE_WALL_TR_X, TITLE_WALL_TR_Y = 240, 0
+TITLE_WALL_BR_X, TITLE_WALL_BR_Y = TITLE_WALL_TR_X,
+    TITLE_WALL_TR_Y + TITLE_WALL_FRONT_HEIGHT
+
+TITLE_TEXT_X = 24
+TITLE_TEXT_Y = 20
 
 function State_MainMenu.new()
     local self = setmetatable({}, {__index = State_MainMenu})
@@ -1728,6 +1753,34 @@ function State_MainMenu:tick()
 end
 
 function State_MainMenu:draw()
+    tri(TITLE_WALL_TL_X, TITLE_WALL_TL_Y,
+        TITLE_WALL_BL_X, TITLE_WALL_BL_Y,
+        TITLE_WALL_TR_X, TITLE_WALL_TR_Y, Pal.Blue)
+    tri(TITLE_WALL_BL_X, TITLE_WALL_BL_Y,
+        TITLE_WALL_BR_X, TITLE_WALL_BR_Y,
+        TITLE_WALL_TR_X, TITLE_WALL_TR_Y, Pal.Blue)
+
+    ttri(
+        TITLE_WALL_TL_X, TITLE_WALL_TL_Y,
+        TITLE_WALL_BL_X, TITLE_WALL_BL_Y,
+        TITLE_WALL_TR_X, TITLE_WALL_TR_Y,
+        TITLE_WALL_U_L, TITLE_WALL_V_T,
+        TITLE_WALL_U_L, TITLE_WALL_V_B,
+        TITLE_WALL_U_R, TITLE_WALL_V_T,
+        TITLE_WALL_BACK_DIST, TITLE_WALL_BACK_DIST,
+        TITLE_WALL_FRONT_DIST
+    )
+    ttri(
+        TITLE_WALL_BL_X, TITLE_WALL_BL_Y,
+        TITLE_WALL_BR_X, TITLE_WALL_BR_Y,
+        TITLE_WALL_TR_X, TITLE_WALL_TR_Y,
+        TITLE_WALL_U_L, TITLE_WALL_V_B,
+        TITLE_WALL_U_R, TITLE_WALL_V_B,
+        TITLE_WALL_U_R, TITLE_WALL_V_T,
+        TITLE_WALL_BACK_DIST, TITLE_WALL_FRONT_DIST,
+        TITLE_WALL_FRONT_DIST
+    )
+
     spr(TITLE_FRIEND_SPR, TITLE_FRIEND_PX, TITLE_FRIEND_PY,
         Pal.Black, 1, 0, 0, TITLE_FRIEND_TW, TITLE_FRIEND_TH)
     spr(TITLE_FRIEND_HAT_SPR,
@@ -1735,9 +1788,7 @@ function State_MainMenu:draw()
         TITLE_FRIEND_PY + TITLE_FRIEND_HAT_OFFY,
         Pal.Black, 1, 0, 0, TITLE_FRIEND_HAT_TW, TITLE_FRIEND_HAT_TH)
 
-    local x = CenterOff(SCRN_W_px - self.titleText.w)
-    local y = SCRN_H_px * 0.25
-    print(self.titleText.text, x, y, Pal.Blue)
+    print(self.titleText.text, TITLE_TEXT_X, TITLE_TEXT_Y, Pal.Blue)
 end
 
 ---@class Message
@@ -2965,17 +3016,33 @@ end
 -- 187:ddddd99dddddddddddddddddddddddddddddddddddddeeeeeeeeeeeeeeeeeeee
 -- 188:dddddddddddddedddddeedddddddddddddddddeeeeeeeeeeeeeeeeeeeeeeeedd
 -- 189:ddeeed00ddeeed00ddeeed00ddeeed00eefeed00eeefed00eeeefd00ddddd000
+-- 192:eeeeeee0000000e0000000ee000000ef000000ef000000ef000000efe00000ef
+-- 193:0000e0000000e000eeeee000ffffe00effffeeeeffffffe0ffffffe0ffffffe0
+-- 194:0e0000000e0000000e000000eeeeeeee00000000000000000000000e0000000e
+-- 195:eeeeeeeeeffffffeeffffffeeefffffe0efffffe0efffffeeeeeeeee00000000
 -- 202:00eedfee000edddd0000000d0000000d000000ee000ddeee00dddeee0dddddd0
 -- 203:eeeeddddddddeeeeeeeeaaaaedeaaaaaedaaaaaaeaeeaaaa0eaaeeee0eeeaaaa
 -- 204:dddddd00eeeee000aaadd000aaaade00aaaadeedaaee0eddeeea00ddaaae000d
 -- 205:0000000000000000000000000ccc0000dccccc00cccccc00cccccc00dcccc000
+-- 208:eeeeeeeeefffffffefffffffefffffffefffffffefffffffefffffffeeeeeeee
+-- 209:eeffffe0feffffe0feeeeeeefefffffffefffffffefffffffefffffffeffffff
+-- 210:0000000e00000000eee00000ffe00000feeeeeeefefffffffefffffffeffffff
+-- 211:00000000e0000000e0000000e0000000eee00000ffe00000ffe00000feeeeeee
 -- 218:0dddddd00ddddd000ddddd000888800088888800888008088808808888088888
 -- 219:00eeeeee000e00000d0e0000ddd0eeeeddd000000d0000008000000000000000
 -- 220:eee000000e0000000ed00000eddd00000ddd000000dee00800eeee80000ee800
 -- 221:000000000000000000888800088888808888888008800880880ff088880ff088
+-- 224:000e000e000e0000000e0000000e0000000e0000000e000e000e000e000e000e
+-- 225:eeeeefff0000efff0000efff0000effe0000effeeeeeeeeefffffffefffffffe
+-- 226:fefffffffefffffffeffffffeeeeeeee0000000e0000000e0000000e0000000e
+-- 227:fe000000fe000000fee00000ffe00000ffe00000ffe00000ffe00000eeeeee00
 -- 234:8808888088008800888008008888800008880000000000000000000000000000
 -- 236:0000880000008800000088080000080800000888000000880000000800000000
 -- 237:8880088888888888888888888800088880fff08880fff08880fff08088888800
+-- 240:eeeeeeee0000000e0000000e0000000e0000000e0000000e0000000e0000000e
+-- 241:fffffffefffffffefffffffeffffffeeeeeeeee0000000e0000000e0000000e0
+-- 242:0000000e0000000eeeeeeeee00000eff00000eff00000eff00000eff00000eee
+-- 243:fffffe00fffffeeefffffe00fffffe00fffffe00fffffe00fffffe00eeeeee00
 -- </TILES1>
 
 -- <SPRITES>
