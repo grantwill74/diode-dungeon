@@ -1714,7 +1714,8 @@ TITLE_WALL_V_B = 128
 TITLE_WALL_U_R = 32
 
 TITLE_WALL_TL_X, TITLE_WALL_TL_Y = 146, 72
-TITLE_WALL_BACK_DIST = 64
+TITLE_WALL_FAR_PLANE = 20
+TITLE_WALL_BACK_DIST = 16
 TITLE_WALL_FRONT_HEIGHT = 100
 TITLE_WALL_BACK_HEIGHT = TITLE_WALL_FRONT_HEIGHT / TITLE_WALL_BACK_DIST
 TITLE_WALL_FRONT_DIST = 1
@@ -1760,6 +1761,21 @@ function State_MainMenu:draw()
         TITLE_WALL_BR_X, TITLE_WALL_BR_Y,
         TITLE_WALL_TR_X, TITLE_WALL_TR_Y, Pal.Blue)
 
+    local dPerX = TITLE_WALL_FAR_PLANE / TITLE_WALL_PW
+    local dPerY = TITLE_WALL_FAR_PLANE / TITLE_WALL_PH
+    local xPerD = 1 / dPerX
+    local yPerD = 1 / dPerY
+    local farDepth = TITLE_WALL_FAR_PLANE
+    while farDepth > TITLE_WALL_FRONT_DIST do
+        local nearDepth = farDepth - dPerX
+        local farX = farDepth * xPerD
+        local nearX = nearDepth * xPerD
+        local farY = farDepth * yPerD
+        local nearY = nearDepth * yPerD
+
+        farDepth = nearDepth
+    end
+
     ttri(
         TITLE_WALL_TL_X, TITLE_WALL_TL_Y,
         TITLE_WALL_BL_X, TITLE_WALL_BL_Y,
@@ -1767,8 +1783,10 @@ function State_MainMenu:draw()
         TITLE_WALL_U_L, TITLE_WALL_V_T,
         TITLE_WALL_U_L, TITLE_WALL_V_B,
         TITLE_WALL_U_R, TITLE_WALL_V_T,
-        TITLE_WALL_BACK_DIST, TITLE_WALL_BACK_DIST,
-        TITLE_WALL_FRONT_DIST
+        0, nil,
+        TITLE_WALL_BACK_DIST / TITLE_WALL_FAR_PLANE,
+        TITLE_WALL_BACK_DIST / TITLE_WALL_FAR_PLANE,
+        TITLE_WALL_FRONT_DIST / TITLE_WALL_FAR_PLANE
     )
     ttri(
         TITLE_WALL_BL_X, TITLE_WALL_BL_Y,
@@ -1777,8 +1795,10 @@ function State_MainMenu:draw()
         TITLE_WALL_U_L, TITLE_WALL_V_B,
         TITLE_WALL_U_R, TITLE_WALL_V_B,
         TITLE_WALL_U_R, TITLE_WALL_V_T,
-        TITLE_WALL_BACK_DIST, TITLE_WALL_FRONT_DIST,
-        TITLE_WALL_FRONT_DIST
+        0, nil,
+        TITLE_WALL_BACK_DIST / TITLE_WALL_FAR_PLANE,
+        TITLE_WALL_FRONT_DIST / TITLE_WALL_FAR_PLANE,
+        TITLE_WALL_FRONT_DIST / TITLE_WALL_FAR_PLANE
     )
 
     spr(TITLE_FRIEND_SPR, TITLE_FRIEND_PX, TITLE_FRIEND_PY,
