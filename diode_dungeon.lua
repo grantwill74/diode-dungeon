@@ -1706,8 +1706,8 @@ TITLE_TILE_PAGE = 1
 TITLE_WALL_SPR = 192
 TITLE_WALL_TW = 4
 TITLE_WALL_TH = 4
-TITLE_WALL_PW = TITLE_WALL_TW * 4
-TITLE_WALL_PH = TITLE_WALL_TH * 4
+TITLE_WALL_PW = TITLE_WALL_TW * 8
+TITLE_WALL_PH = TITLE_WALL_TH * 8
 TITLE_WALL_V_T = 96
 TITLE_WALL_U_L = 0
 TITLE_WALL_V_B = 128
@@ -1719,6 +1719,8 @@ TITLE_WALL_BACK_DIST = 16
 TITLE_WALL_FRONT_HEIGHT = 100
 TITLE_WALL_BACK_HEIGHT = TITLE_WALL_FRONT_HEIGHT / TITLE_WALL_BACK_DIST
 TITLE_WALL_FRONT_DIST = 1
+TITLE_WALL_NEAR_PLANE = 0
+TITLE_WALL_DEPTH = TITLE_WALL_FAR_PLANE - TITLE_WALL_NEAR_PLANE
 TITLE_WALL_BL_X, TITLE_WALL_BL_Y =
     TITLE_WALL_TL_X,
     TITLE_WALL_TL_Y + TITLE_WALL_BACK_HEIGHT
@@ -1754,28 +1756,38 @@ function State_MainMenu:tick()
 end
 
 function State_MainMenu:draw()
+    --[[
     tri(TITLE_WALL_TL_X, TITLE_WALL_TL_Y,
         TITLE_WALL_BL_X, TITLE_WALL_BL_Y,
         TITLE_WALL_TR_X, TITLE_WALL_TR_Y, Pal.Blue)
     tri(TITLE_WALL_BL_X, TITLE_WALL_BL_Y,
         TITLE_WALL_BR_X, TITLE_WALL_BR_Y,
         TITLE_WALL_TR_X, TITLE_WALL_TR_Y, Pal.Blue)
+    --]]
 
-    local dPerX = TITLE_WALL_FAR_PLANE / TITLE_WALL_PW
-    local dPerY = TITLE_WALL_FAR_PLANE / TITLE_WALL_PH
-    local xPerD = 1 / dPerX
-    local yPerD = 1 / dPerY
-    local farDepth = TITLE_WALL_FAR_PLANE
-    while farDepth > TITLE_WALL_FRONT_DIST do
-        local nearDepth = farDepth - dPerX
-        local farX = farDepth * xPerD
-        local nearX = nearDepth * xPerD
-        local farY = farDepth * yPerD
-        local nearY = nearDepth * yPerD
+    -- draw slices of equal screenspace width
+    local N_TEXTURE_SLICES = 4
+    local dPerSlice = TITLE_WALL_DEPTH / N_TEXTURE_SLICES
 
-        farDepth = nearDepth
+    for slice=1,N_TEXTURE_SLICES do
+        local farD = TITLE_WALL_FAR_PLANE - (slice-1) * dPerSlice
+        local nearD = farD - dPerSlice
+
+        local dxDd = (TITLE_WALL_TR_X - TITLE_WALL_TL_X) / TITLE_WALL_DEPTH
+        local dTopDd = (TITLE_WALL_TR_Y - TITLE_WALL_TL_Y) / TITLE_WALL_DEPTH
+        local dBotDd = (TITLE_WALL_BR_Y - TITLE_WALL_BL_Y) / TITLE_WALL_DEPTH
+
+        local sliceTopNear = TITLE_WALL_TL_Y + dTopDd * nearD
+        local sliceBotNear = TITLE_WALL_BL_Y + dBotDd * nearD
+        local sliceTopFar = TITLE_WALL_TL_Y + dTopDd * farD
+        local sliceBotFar = TITLE_WALL_BL_Y + dBotDd * farD
+        local sliceLeft = TITLE_WALL_TL_X + dxDd * farD
+        local sliceRight = TITLE_WALL_TL_X + dxDd * nearD
+
+        tri(sliceLeft, sliceTopFar, sliceLeft, sliceBotFar, sliceRight, sliceTopNear, Pal.Blue + slice)
+        tri(sliceRight, sliceTopNear, sliceLeft, sliceBotFar, sliceRight, sliceBotNear, Pal.Blue + slice)
     end
-
+--[[
     ttri(
         TITLE_WALL_TL_X, TITLE_WALL_TL_Y,
         TITLE_WALL_BL_X, TITLE_WALL_BL_Y,
@@ -1800,6 +1812,7 @@ function State_MainMenu:draw()
         TITLE_WALL_FRONT_DIST / TITLE_WALL_FAR_PLANE,
         TITLE_WALL_FRONT_DIST / TITLE_WALL_FAR_PLANE
     )
+--]]
 
     spr(TITLE_FRIEND_SPR, TITLE_FRIEND_PX, TITLE_FRIEND_PY,
         Pal.Black, 1, 0, 0, TITLE_FRIEND_TW, TITLE_FRIEND_TH)
