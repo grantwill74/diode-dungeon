@@ -1765,28 +1765,27 @@ function State_MainMenu:draw()
         TITLE_WALL_TR_X, TITLE_WALL_TR_Y, Pal.Blue)
     --]]
 
-    -- draw slices of equal screenspace width
-    local N_TEXTURE_SLICES = 4
-    local dPerSlice = TITLE_WALL_DEPTH / N_TEXTURE_SLICES
-
+    -- split wall into slices for texture repetition
+    local N_TEXTURE_SLICES = 5
+    local sliceDepth = TITLE_WALL_DEPTH / N_TEXTURE_SLICES
+    local wallWidth = TITLE_WALL_TR_X - TITLE_WALL_TL_X
+    local dHeight = TITLE_WALL_FRONT_HEIGHT - TITLE_WALL_BACK_HEIGHT
+--[[ TODO: finish slice drawing
     for slice=1,N_TEXTURE_SLICES do
-        local farD = TITLE_WALL_FAR_PLANE - (slice-1) * dPerSlice
-        local nearD = farD - dPerSlice
+        local dSliceFar = sliceDepth * (slice-1)
+        local alpha = ((1 / dSliceFar) - (1 / TITLE_WALL_DEPTH))
 
-        local dxDd = (TITLE_WALL_TR_X - TITLE_WALL_TL_X) / TITLE_WALL_DEPTH
-        local dTopDd = (TITLE_WALL_TR_Y - TITLE_WALL_TL_Y) / TITLE_WALL_DEPTH
-        local dBotDd = (TITLE_WALL_BR_Y - TITLE_WALL_BL_Y) / TITLE_WALL_DEPTH
+        local sliceLeft = TITLE_WALL_TL_X + xWidth * farAlpha
+        local sliceRight = TITLE_WALL_TL_X + xWidth * nearAlpha
+        local sliceTopNear = TITLE_WALL_TR_Y - dHeight * nearAlpha
+        local sliceBotNear = TITLE_WALL_BR_Y + dHeight * nearAlpha
+        local sliceTopFar = TITLE_WALL_TL_Y - dHeight * farAlpha
+        local sliceBotFar = TITLE_WALL_BL_Y + dHeight * farAlpha
 
-        local sliceTopNear = TITLE_WALL_TL_Y + dTopDd * nearD
-        local sliceBotNear = TITLE_WALL_BL_Y + dBotDd * nearD
-        local sliceTopFar = TITLE_WALL_TL_Y + dTopDd * farD
-        local sliceBotFar = TITLE_WALL_BL_Y + dBotDd * farD
-        local sliceLeft = TITLE_WALL_TL_X + dxDd * farD
-        local sliceRight = TITLE_WALL_TL_X + dxDd * nearD
-
-        tri(sliceLeft, sliceTopFar, sliceLeft, sliceBotFar, sliceRight, sliceTopNear, Pal.Blue + slice)
-        tri(sliceRight, sliceTopNear, sliceLeft, sliceBotFar, sliceRight, sliceBotNear, Pal.Blue + slice)
+        tri(sliceLeft, sliceTopFar, sliceLeft, sliceBotFar, sliceRight, sliceTopNear, slice)
+        tri(sliceRight, sliceTopNear, sliceLeft, sliceBotFar, sliceRight, sliceBotNear, slice)
     end
+--]]
 --[[
     ttri(
         TITLE_WALL_TL_X, TITLE_WALL_TL_Y,
