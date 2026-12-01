@@ -1767,28 +1767,25 @@ function State_MainMenu:draw()
 
     -- split wall into slices for texture repetition
     local N_TEXTURE_SLICES = 5
-    local sliceDepth = TITLE_WALL_DEPTH / N_TEXTURE_SLICES
+    local sliceDepth = (TITLE_WALL_BACK_DIST - TITLE_WALL_FRONT_DIST) / N_TEXTURE_SLICES
     local wallWidth = TITLE_WALL_TR_X - TITLE_WALL_TL_X
-    local wallTopHeight = TITLE_WALL_TR_Y - TITLE_WALL_TL_Y
+    local wallTopHeight = -TITLE_WALL_TR_Y + TITLE_WALL_TL_Y
     local wallBotHeight = TITLE_WALL_BR_Y - TITLE_WALL_BL_Y
-    local dHeight = TITLE_WALL_FRONT_HEIGHT - TITLE_WALL_BACK_HEIGHT
-    local farInv = 1 / TITLE_WALL_DEPTH
-    
+    local farInv = 1 / TITLE_WALL_BACK_DIST
+    local nearInv = 1 / TITLE_WALL_FRONT_DIST
+
     for slice=1,N_TEXTURE_SLICES do
-        local dSliceFar = sliceDepth * (slice-1)
+        local dSliceFar = sliceDepth * (N_TEXTURE_SLICES - slice + 1) + TITLE_WALL_FRONT_DIST
         local dInvFar = 1 / dSliceFar
         local dInvNear = 1 / (dSliceFar - sliceDepth)
-        local invDist = dInvFar - dInvNear
-        local alphaSliceFar = (dInvFar - farInv) / invDist
+        local invDist = farInv - nearInv
         local alphaSliceNear = (dInvNear - farInv) / invDist
-
-        --todo: subtract near plane to avoid division by zero
+        local alphaSliceFar = (dInvFar - farInv) / invDist
 
         local sliceLeft = TITLE_WALL_TL_X + wallWidth * alphaSliceFar
         local sliceRight = TITLE_WALL_TL_X + wallWidth * alphaSliceNear
 
-        trace(sliceLeft, slice)
-        trace(sliceRight, slice)
+        trace(string.format('sl %d, dfar %f, aFar %f, aNear %f, l %f, r %f', slice, dSliceFar,alphaSliceFar, alphaSliceNear, sliceLeft, sliceRight), slice)
 
         local sliceTopNear = TITLE_WALL_TR_Y - wallTopHeight * alphaSliceNear
         local sliceBotNear = TITLE_WALL_BR_Y + wallBotHeight * alphaSliceNear
