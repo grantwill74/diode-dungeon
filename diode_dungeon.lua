@@ -1687,6 +1687,7 @@ end
 ---@class State_MainMenu : AppState
 ---@field titleText Text
 ---@field phase MainMenuPhase
+---@field friendAnimT integer
 State_MainMenu = setmetatable({}, {__index = AppState})
 
 TITLE_FRIEND_SPR = 10
@@ -1694,6 +1695,17 @@ TITLE_FRIEND_TW = 4
 TITLE_FRIEND_TH = 7
 TITLE_FRIEND_PX = 160
 TITLE_FRIEND_PY = 50
+
+---@type integer[]
+TITLE_FRIEND_FRAMES = {
+    256,
+    260,
+}
+
+TITLE_FRIEND_FPS = 5
+TITLE_FRIEND_SPF = 1 / TITLE_FRIEND_FPS
+TITLE_FRIEND_TICKS_PER_FRAME = TITLE_FRIEND_SPF * 60
+TITLE_FRIEND_ANIM_PHASE = 60
 
 TITLE_FRIEND_HAT_SPR = 133
 TITLE_FRIEND_HAT_TW = 4
@@ -1728,6 +1740,8 @@ TITLE_WALL_TR_X, TITLE_WALL_TR_Y = 240, 0
 TITLE_WALL_BR_X, TITLE_WALL_BR_Y = TITLE_WALL_TR_X,
     TITLE_WALL_TR_Y + TITLE_WALL_FRONT_HEIGHT
 
+TITLE_WALL_UVS_PER_TICK = 4
+
 TITLE_TEXT_X = 24
 TITLE_TEXT_Y = 20
 
@@ -1735,6 +1749,7 @@ function State_MainMenu.new()
     local self = setmetatable({}, {__index = State_MainMenu})
 
     self.titleText = Text.new('Diode Dungeon!')
+    self.friendAnimT = 0
 
     return self
 end
@@ -1742,7 +1757,7 @@ end
 function State_MainMenu:enter()
     GenerateRandomLevel(123)
 
-    Pager.sync(PageMasks.Tiles, TITLE_TILE_PAGE, false)
+    Pager.sync(PageMasks.Tiles | PageMasks.Sprites, TITLE_TILE_PAGE, false)
     QueueSong(Songs.Title)
 end
 
@@ -1753,18 +1768,12 @@ function State_MainMenu:tick()
     if MouseLeftJustReleased then
         return State_InGame.new(Levels[3])
     end
+    self.friendAnimT = (self.friendAnimT + 1) % TITLE_FRIEND_TICKS_PER_FRAME
 end
 
-function State_MainMenu:draw()
-    --[[
-    tri(TITLE_WALL_TL_X, TITLE_WALL_TL_Y,
-        TITLE_WALL_BL_X, TITLE_WALL_BL_Y,
-        TITLE_WALL_TR_X, TITLE_WALL_TR_Y, Pal.Blue)
-    tri(TITLE_WALL_BL_X, TITLE_WALL_BL_Y,
-        TITLE_WALL_BR_X, TITLE_WALL_BR_Y,
-        TITLE_WALL_TR_X, TITLE_WALL_TR_Y, Pal.Blue)
-    --]]
+-- TODO: figure out why no anim frame change
 
+function State_MainMenu:draw()
     -- split wall into slices for texture repetition
     local N_TEXTURE_SLICES = 5
     local sliceDepth = (TITLE_WALL_BACK_DIST - TITLE_WALL_FRONT_DIST) / N_TEXTURE_SLICES
@@ -1784,17 +1793,10 @@ function State_MainMenu:draw()
 
         local sliceLeft = TITLE_WALL_TL_X + wallWidth * alphaSliceFar
         local sliceRight = TITLE_WALL_TL_X + wallWidth * alphaSliceNear
-
-        -- trace(string.format('sl %d, dfar %f, aFar %f, aNear %f, l %f, r %f',
-        --      slice, dSliceFar,alphaSliceFar, alphaSliceNear, sliceLeft, sliceRight), slice)
-
         local sliceTopNear = TITLE_WALL_TL_Y - wallTopHeight * alphaSliceNear
         local sliceBotNear = TITLE_WALL_BL_Y + wallBotHeight * alphaSliceNear
         local sliceTopFar = TITLE_WALL_TL_Y - wallTopHeight * alphaSliceFar
         local sliceBotFar = TITLE_WALL_BL_Y + wallBotHeight * alphaSliceFar
-
-        tri(sliceLeft, sliceTopFar, sliceLeft, sliceBotFar, sliceRight, sliceTopNear, slice)
-        tri(sliceRight, sliceTopNear, sliceLeft, sliceBotFar, sliceRight, sliceBotNear, slice)
 
         ttri(
             sliceLeft, sliceTopFar,
@@ -1845,7 +1847,10 @@ function State_MainMenu:draw()
     )
 --]]
 
-    spr(TITLE_FRIEND_SPR, TITLE_FRIEND_PX, TITLE_FRIEND_PY,
+    local friendFrame = math.min(1, self.friendAnimT // TITLE_FRIEND_TICKS_PER_FRAME) + 1
+    local friendFrameSpr = TITLE_FRIEND_FRAMES[friendFrame]
+
+    spr(friendFrameSpr, TITLE_FRIEND_PX, TITLE_FRIEND_PY,
         Pal.Black, 1, 0, 0, TITLE_FRIEND_TW, TITLE_FRIEND_TH)
     spr(TITLE_FRIEND_HAT_SPR,
         TITLE_FRIEND_PX + TITLE_FRIEND_HAT_OFFX,
@@ -2003,7 +2008,7 @@ end
 
 function State_InGame:enter()
     math.randomseed(time())
-    Pager.sync(PageMasks.Tiles, INGAME_TILE_PAGE, false)
+    Pager.sync(PageMasks.Tiles | PageMasks.Sprites, INGAME_TILE_PAGE, false)
     QueueSong(LevelBgms[math.random(1, #LevelBgms)])
     -- QueueSong(Songs.Bgm4)
     -- Pager.sync(PageMasks.Music, Songs.Bgm3.page, false)
@@ -3080,33 +3085,33 @@ end
 -- 187:ddddd99dddddddddddddddddddddddddddddddddddddeeeeeeeeeeeeeeeeeeee
 -- 188:dddddddddddddedddddeedddddddddddddddddeeeeeeeeeeeeeeeeeeeeeeeedd
 -- 189:ddeeed00ddeeed00ddeeed00ddeeed00eefeed00eeefed00eeeefd00ddddd000
--- 192:eeeeeee0000000e0000000ee000000ef000000ef000000ef000000efe00000ef
--- 193:0000e0000000e000eeeee000ffffe00effffeeeeffffffe0ffffffe0ffffffe0
--- 194:0e0000000e0000000e000000eeeeeeee00000000000000000000000e0000000e
--- 195:eeeeeeeeeffffffeeffffffeeefffffe0efffffe0efffffeeeeeeeee00000000
+-- 192:eeeeeee8888888e8888888ee888888ef888888ef888888ef888888efe88888ef
+-- 193:8888e8888888e888eeeee888ffffe88effffeeeeffffffe8ffffffe8ffffffe8
+-- 194:8e8888888e8888888e888888eeeeeeee88888888888888888888888e8888888e
+-- 195:eeeeeeeeeffffffeeffffffeeefffffe8efffffe8efffffeeeeeeeee88888888
 -- 202:00eedfee000edddd0000000d0000000d000000ee000ddeee00dddeee0dddddd0
 -- 203:eeeeddddddddeeeeeeeeaaaaedeaaaaaedaaaaaaeaeeaaaa0eaaeeee0eeeaaaa
 -- 204:dddddd00eeeee000aaadd000aaaade00aaaadeedaaee0eddeeea00ddaaae000d
 -- 205:0000000000000000000000000ccc0000dccccc00cccccc00cccccc00dcccc000
 -- 208:eeeeeeeeefffffffefffffffefffffffefffffffefffffffefffffffeeeeeeee
--- 209:eeffffe0feffffe0feeeeeeefefffffffefffffffefffffffefffffffeffffff
--- 210:0000000e00000000eee00000ffe00000feeeeeeefefffffffefffffffeffffff
--- 211:00000000e0000000e0000000e0000000eee00000ffe00000ffe00000feeeeeee
+-- 209:eeffffe8feffffe8feeeeeeefefffffffefffffffefffffffefffffffeffffff
+-- 210:8888888e88888888eee88888ffe88888feeeeeeefefffffffefffffffeffffff
+-- 211:88888888e8888888e8888888e8888888eee88888ffe88888ffe88888feeeeeee
 -- 218:0dddddd00ddddd000ddddd000888800088888800888008088808808888088888
 -- 219:00eeeeee000e00000d0e0000ddd0eeeeddd000000d0000008000000000000000
 -- 220:eee000000e0000000ed00000eddd00000ddd000000dee00800eeee80000ee800
 -- 221:000000000000000000888800088888808888888008800880880ff088880ff088
--- 224:000e000e000e0000000e0000000e0000000e0000000e000e000e000e000e000e
--- 225:eeeeefff0000efff0000efff0000effe0000effeeeeeeeeefffffffefffffffe
--- 226:fefffffffefffffffeffffffeeeeeeee0000000e0000000e0000000e0000000e
--- 227:fe000000fe000000fee00000ffe00000ffe00000ffe00000ffe00000eeeeee00
+-- 224:888e888e888e8888888e8888888e8888888e8888888e888e888e888e888e888e
+-- 225:eeeeefff8888efff8888efff8888effe8888effeeeeeeeeefffffffefffffffe
+-- 226:fefffffffefffffffeffffffeeeeeeee8888888e8888888e8888888e8888888e
+-- 227:fe888888fe888888fee88888ffe88888ffe88888ffe88888ffe88888eeeeee88
 -- 234:8808888088008800888008008888800008880000000000000000000000000000
 -- 236:0000880000008800000088080000080800000888000000880000000800000000
 -- 237:8880088888888888888888888800088880fff08880fff08880fff08088888800
--- 240:eeeeeeee0000000e0000000e0000000e0000000e0000000e0000000e0000000e
--- 241:fffffffefffffffefffffffeffffffeeeeeeeee0000000e0000000e0000000e0
--- 242:0000000e0000000eeeeeeeee00000eff00000eff00000eff00000eff00000eee
--- 243:fffffe00fffffeeefffffe00fffffe00fffffe00fffffe00fffffe00eeeeee00
+-- 240:eeeeeeee8888888e8888888e8888888e8888888e8888888e8888888e8888888e
+-- 241:fffffffefffffffefffffffeffffffeeeeeeeee8888888e8888888e8888888e8
+-- 242:8888888e8888888eeeeeeeee88888eff88888eff88888eff88888eff88888eee
+-- 243:fffffe88fffffeeefffffe88fffffe88fffffe88fffffe88fffffe88eeeeee88
 -- </TILES1>
 
 -- <SPRITES>
@@ -3147,6 +3152,64 @@ end
 -- 210:0000600006006000060000000000006000000060006000000060000000000000
 -- 211:0600000000000060000000600060000000600000000000000000600000006000
 -- </SPRITES>
+
+-- <SPRITES1>
+-- 000:000000000000000000000000000000000000000000000000000000000000000f
+-- 001:0000000000000000000000000000000000000000000000000fffffffffffffff
+-- 002:000000000000000000000ffe0000f00f000ff00f000f000f0000000fff00dddf
+-- 003:000000000000000000000000e0000000e0000000e0000000e0000000f0000000
+-- 004:0000000000000000000000000000000000000000000000000000000f000000ff
+-- 005:00000000000000000000000000000000000000000fffffffffffffffffeeeeee
+-- 006:0000000000000ffe0000f00f000ff00f000f000f0000000fff00dddfeeeeeeef
+-- 007:0000000000000000e0000000e0000000e0000000e0000000f0000000fd000000
+-- 016:000000ff0000eeee0000eeee0000eeee0000eedd0000eede0000eede0000eede
+-- 017:ffeeeeeeeeeeeeeeeeeeeeeeeeeeddddddddeeeefeeeeeeeeeeecccceccccccc
+-- 018:eeeeeeefeeeeeeefeeeeeddddddddeeeeeeeeeeeeeeeeccccccccccccccccccc
+-- 019:fd000000fed00000dddd0000eefd0000efed0000ceed0000ceed0000ceed0000
+-- 020:0000eeee0000eeee0000eeee0000eedd0000eede0000eede0000eede0000eede
+-- 021:eeeeeeeeeeeeeeeeeeeeddddddddeeeefeeeeeeeeeeecccceccccccceccccccc
+-- 022:eeeeeeefeeeeeddddddddeeeeeeeeeeeeeeeeccccccccccccccccccccccffccc
+-- 023:fed00000dddd0000eefd0000efed0000ceed0000ceed0000ceed0000ceed0000
+-- 032:0000eede0000eede0000eede0000eede0000eede0000eede0000eede0000eede
+-- 033:ecccccccecccffccecccccfcecccc99cecccc99cecccc99cecccc99ceccccccc
+-- 034:cccffcccccfccccccc99cccccc99cccccc99cccccc99cccccccccccccccccccc
+-- 035:ceed0000ceed0000ceed0000ceed0000ceed0000ceed0000ceed0000ceed0000
+-- 036:0000eede0000eede0000eede0000eede0000eede0000eede0000eede0000eede
+-- 037:ecccffccecccccfcecccc99cecccc99cecccc99cecccc99ceccccccceccccccc
+-- 038:ccfccccccc99cccccc99cccccc99cccccc99cccccccccccccccccccccffccccc
+-- 039:ceed0000ceed0000ceed0000ceed0000ceed0000ceed0000ceed0000ceed0000
+-- 048:0000eede0000eede0000eede0000eede00000ede000000df0000000d00000000
+-- 049:eccccccceccccccceccccccceccceeeefeeeeeeeeeeeeddddddddfff000eeeff
+-- 050:cffcccccccccccccccccceeeeeeeeeeeeeeeeddddddddd00f0000000e0000000
+-- 051:ceed0000ceed0000efed0000eefd0000ddd00000000000000000000000000000
+-- 052:0000eede0000eede0000eede00000ede000000df0000000d0000000000000000
+-- 053:eccccccceccccccceccceeeefeeeeeeeeeeeeddddddddfff000eeeff0000eaaa
+-- 054:ccccccccccccceeeeeeeeeeeeeeeeddddddddd00f0000000e0000000e0000000
+-- 055:ceed0000efed0000eefd0000ddd0000000000000000000000000000000000000
+-- 064:000000000000000000e0000e0eefffeeeeefffe0eeefff00eeee0000e00e0000
+-- 065:00eeaaaaeeeeaaaaeee9aaaa0ed9aaaa0ed9aaaa0e9eeaaa00e9aeee00eeeaaa
+-- 066:a0000000ae000000add00000adde0000addee00dee0eddddad00ddddae0000dd
+-- 067:00000000000000000cc00000dcccc000ccccc000ccdccc00dceec0000e00e000
+-- 068:00000000000000000000000e000000ee000000ee000000ee000000ee00000000
+-- 069:00ee9aaaeeee9aaaeee99aaa0ed99aaa0ed99aaa0e9eeaaa00e99eee00eeeaaa
+-- 070:a0000000ae000000add00000adde0000addee00dee0eddddad00ddddae0000dd
+-- 071:00000000000000000cc00000dcccc000ccccc000ccdccc00dceec0000e00e000
+-- 080:0000000000000000000000000000000000000000000000000000000800000089
+-- 081:00d0e0000ddd0eed00d000000880000008800000888000008990000099900000
+-- 082:d0000000dd000000dee00000edd000000dd000000dd000008990000089900000
+-- 083:dddddd00d0000d00d0440d00d0440d00d0000d00d0000d000dddd00000000000
+-- 084:0000000000000000000000000000000000000000000000000000000800000089
+-- 085:00d0e0000ddd0eed00d000000880000008800000888000008990000099900000
+-- 086:d0000000dd000000dee00000edd000000dd000000dd00000899fff0089ffff00
+-- 087:dddddd00d0000d00d0440d00d0440d00d0000d00d0000d000dddd00000000000
+-- 096:0000009900000088000000880000008800000088000000000000000000000000
+-- 097:8880000088880000899900009999000099990000000000000000000000000000
+-- 098:88988888888888888888ffff888ffff008ffff000ffff0000000000000000000
+-- 099:0000000080000000000000000000000000000000000000000000000000000000
+-- 100:0000009900000088000000880000008800000088000000000000000000000000
+-- 101:8800000088000000880000008800000080000000000000000000000000000000
+-- 102:88ffff0088ffff008fffff008ffff00000000000000000000000000000000000
+-- </SPRITES1>
 
 -- <MAP>
 -- 001:00000000000000000000000000000000000000000000000000000000000000c9c9c9c9c9c9c9c9c9c9c9c9c900c9c9c9c9c9c9c9c9c9c9c9c9c90000c59797979797979797979797979797979797d500c9c9c9c9c9c9c9c90000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
