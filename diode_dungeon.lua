@@ -1705,13 +1705,12 @@ TITLE_FRIEND_FRAMES = {
     368,
 }
 
--- TODO
 TITLE_FRIEND_HAT_YOFFS = {
-    0,
-    -1,
     -1,
     0,
+    -1,
     0,
+    -1,
 }
 
 TITLE_FRIEND_FPS = 5
@@ -1840,7 +1839,7 @@ function State_MainMenu:draw()
         Pal.Black, 1, 0, 0, TITLE_FRIEND_TW, TITLE_FRIEND_TH)
     spr(TITLE_FRIEND_HAT_SPR,
         TITLE_FRIEND_PX + TITLE_FRIEND_HAT_OFFX,
-        TITLE_FRIEND_PY + TITLE_FRIEND_HAT_OFFY,
+        TITLE_FRIEND_PY + TITLE_FRIEND_HAT_OFFY + TITLE_FRIEND_HAT_YOFFS[friendFrame],
         Pal.Black, 1, 0, 0, TITLE_FRIEND_HAT_TW, TITLE_FRIEND_HAT_TH)
 
     print(self.titleText.text, TITLE_TEXT_X, TITLE_TEXT_Y, Pal.Blue)
