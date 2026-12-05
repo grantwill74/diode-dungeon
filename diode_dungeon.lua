@@ -1751,7 +1751,9 @@ TITLE_WALL_TR_X, TITLE_WALL_TR_Y = 240, 0
 TITLE_WALL_BR_X, TITLE_WALL_BR_Y = TITLE_WALL_TR_X,
     TITLE_WALL_TR_Y + TITLE_WALL_FRONT_HEIGHT
 
-TITLE_WALL_UVS_PER_TICK = 4
+TITLE_WALL_N_TEXTURE_SLICES = 16
+TITLE_WALL_SLICE_DEPTH = (TITLE_WALL_BACK_DIST - TITLE_WALL_FRONT_DIST) / TITLE_WALL_N_TEXTURE_SLICES
+TITLE_WALL_D_PER_TICK = TITLE_WALL_SLICE_DEPTH / TITLE_FRIEND_ANIM_PHASE
 
 TITLE_TEXT_X = 24
 TITLE_TEXT_Y = 20
@@ -1782,22 +1784,51 @@ function State_MainMenu:tick()
     self.friendAnimT = (self.friendAnimT + 1) % TITLE_FRIEND_ANIM_PHASE
 end
 
--- TODO: figure out why no anim frame change
 
 function State_MainMenu:draw()
     -- split wall into slices for texture repetition
-    local N_TEXTURE_SLICES = 5
-    local sliceDepth = (TITLE_WALL_BACK_DIST - TITLE_WALL_FRONT_DIST) / N_TEXTURE_SLICES
     local wallWidth = TITLE_WALL_TR_X - TITLE_WALL_TL_X
     local wallTopHeight = -TITLE_WALL_TR_Y + TITLE_WALL_TL_Y
     local wallBotHeight = TITLE_WALL_BR_Y - TITLE_WALL_BL_Y
     local farInv = 1 / TITLE_WALL_BACK_DIST
     local nearInv = 1 / TITLE_WALL_FRONT_DIST
+    local dOff = TITLE_WALL_D_PER_TICK * self.friendAnimT + 0.01
 
-    for slice=1,N_TEXTURE_SLICES do
-        local dSliceFar = sliceDepth * (N_TEXTURE_SLICES - slice + 1) + TITLE_WALL_FRONT_DIST
+    -- draw partial wall slice
+    local partialFar = TITLE_WALL_FRONT_DIST + dOff
+    local partialNear = TITLE_WALL_FRONT_DIST + 0.01
+    local partialInvFar = 1 / partialFar
+    local partialInvNear = 1 / partialNear
+    local partialDist = partialInvNear - partialInvFar
+    local alphaPartialFar = (partialInvFar - farInv) / partialDist
+    local alphaPartialNear = (partialInvNear - farInv) / partialDist
+    local partialWidth = (partialFar - partialNear) / TITLE_WALL_DEPTH
+
+    local partialSliceLeft = TITLE_WALL_TL_X + wallWidth + alphaPartialFar
+    local partialSliceRight = TITLE_WALL_TL_X + wallWidth + alphaPartialNear
+    local partialSliceTop = TITLE_WALL_TL_Y - wallTopHeight * alphaPartialNear
+    local partialSliceBot = TITLE_WALL_BL_Y + wallBotHeight * alphaPartialNear
+    local partialSliceTopFar = TITLE_WALL_TL_Y - wallTopHeight * alphaPartialFar
+    local partialSliceBotFar = TITLE_WALL_BL_Y + wallBotHeight * alphaPartialFar
+
+    -- todo: figure out why not drawing partial triangle
+
+    ttri(
+        partialSliceLeft, partialSliceTopFar,
+        partialSliceLeft, partialSliceBotFar,
+        partialSliceRight, partialSliceTop,
+        TITLE_WALL_U_L, TITLE_WALL_V_T,
+        TITLE_WALL_U_L, TITLE_WALL_V_B,
+        TITLE_WALL_U_R, TITLE_WALL_V_T,
+        0, 16,
+        partialFar, partialFar, partialNear
+    )
+
+
+    for slice=1,TITLE_WALL_N_TEXTURE_SLICES do
+        local dSliceFar = TITLE_WALL_SLICE_DEPTH * (TITLE_WALL_N_TEXTURE_SLICES - slice + 1) + TITLE_WALL_FRONT_DIST + dOff
         local dInvFar = 1 / dSliceFar
-        local dInvNear = 1 / (dSliceFar - sliceDepth)
+        local dInvNear = 1 / (dSliceFar - TITLE_WALL_SLICE_DEPTH)
         local invDist = nearInv - farInv
         local alphaSliceNear = (dInvNear - farInv) / invDist
         local alphaSliceFar = (dInvFar - farInv) / invDist
@@ -1817,7 +1848,7 @@ function State_MainMenu:draw()
             TITLE_WALL_U_L, TITLE_WALL_V_B,
             TITLE_WALL_U_R, TITLE_WALL_V_T,
             0, 16,
-            dSliceFar, dSliceFar, dSliceFar - sliceDepth
+            dSliceFar, dSliceFar, dSliceFar - TITLE_WALL_SLICE_DEPTH
         )
 
         ttri(
@@ -1828,7 +1859,7 @@ function State_MainMenu:draw()
             TITLE_WALL_U_L, TITLE_WALL_V_B,
             TITLE_WALL_U_R, TITLE_WALL_V_B,
             0, 16,
-            dSliceFar - sliceDepth, dSliceFar, dSliceFar - sliceDepth
+            dSliceFar - TITLE_WALL_SLICE_DEPTH, dSliceFar, dSliceFar - TITLE_WALL_SLICE_DEPTH
         )
     end
 
