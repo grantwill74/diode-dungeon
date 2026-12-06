@@ -1786,14 +1786,35 @@ function State_MainMenu:tick()
     self.friendAnimT = (self.friendAnimT + 1) % TITLE_FRIEND_ANIM_PHASE
 end
 
+TITLE_WALL_WIDTH = TITLE_WALL_TR_X - TITLE_WALL_TL_X
+TITLE_WALL_TOP_HEIGHT = -TITLE_WALL_TR_Y + TITLE_WALL_TL_Y
+TITLE_WALL_BOT_HEIGHT = TITLE_WALL_BR_Y - TITLE_WALL_BL_Y
+TITLE_WALL_FAR_INV = 1 / TITLE_WALL_BACK_DIST
+TITLE_WALL_NEAR_INV = 1 / TITLE_WALL_FRONT_DIST
+TITLE_WALL_INV_DIST = TITLE_WALL_NEAR_INV - TITLE_WALL_FAR_INV
+
+---Draw a wall slice with the given near and far depth and proportion of uv
+---coordinates
+---@param farDepth number
+---@param nearDepth number
+---@param us number|nil # proportion of UV coordinates (default 100%)
+function DrawWallSlice(farDepth, nearDepth, us)
+    us = us or 1.0
+    local qFar = 1 / farDepth
+    local qNear = 1 / nearDepth
+    local alphaFar = (qFar - TITLE_WALL_FAR_INV) / TITLE_WALL_INV_DIST
+    local alphaNear = (qNear - TITLE_WALL_FAR_INV) / TITLE_WALL_INV_DIST
+
+    local tlx = TITLE_WALL_TL_X + TITLE_WALL_WIDTH * alphaFar
+    local trx = TITLE_WALL_TL_X + TITLE_WALL_WIDTH * alphaNear
+    local tly = TITLE_WALL_TL_Y - TITLE_WALL_TOP_HEIGHT * alphaFar
+    -- todo finish
+end
+
 
 function State_MainMenu:draw()
     -- split wall into slices for texture repetition
-    local wallWidth = TITLE_WALL_TR_X - TITLE_WALL_TL_X
-    local wallTopHeight = -TITLE_WALL_TR_Y + TITLE_WALL_TL_Y
-    local wallBotHeight = TITLE_WALL_BR_Y - TITLE_WALL_BL_Y
-    local farInv = 1 / TITLE_WALL_BACK_DIST
-    local nearInv = 1 / TITLE_WALL_FRONT_DIST
+    
     local dOff = TITLE_WALL_D_PER_TICK * self.friendAnimT + 0.01
 
     -- draw partial wall slice
@@ -1801,19 +1822,17 @@ function State_MainMenu:draw()
     local partialNear = TITLE_WALL_FRONT_DIST + 0.01
     local partialInvFar = 1 / partialFar
     local partialInvNear = 1 / partialNear
-    local partialDist = partialInvNear - partialInvFar
-    local alphaPartialFar = (partialInvFar - farInv) / partialDist
-    local alphaPartialNear = (partialInvNear - farInv) / partialDist
+    local alphaPartialFar = (partialInvFar - TITLE_WALL_FAR_INV) / TITLE_WALL_INV_DIST
+    local alphaPartialNear = (partialInvNear - TITLE_WALL_FAR_INV) / TITLE_WALL_INV_DIST
     local partialWidth = (partialFar - partialNear) / TITLE_WALL_DEPTH
 
-    local partialSliceLeft = TITLE_WALL_TL_X + wallWidth + alphaPartialFar
-    local partialSliceRight = TITLE_WALL_TL_X + wallWidth + alphaPartialNear
-    local partialSliceTop = TITLE_WALL_TL_Y - wallTopHeight * alphaPartialNear
-    local partialSliceBot = TITLE_WALL_BL_Y + wallBotHeight * alphaPartialNear
-    local partialSliceTopFar = TITLE_WALL_TL_Y - wallTopHeight * alphaPartialFar
-    local partialSliceBotFar = TITLE_WALL_BL_Y + wallBotHeight * alphaPartialFar
+    local partialSliceLeft = TITLE_WALL_TL_X + TITLE_WALL_WIDTH * alphaPartialFar
+    local partialSliceRight = TITLE_WALL_TL_X + TITLE_WALL_WIDTH * alphaPartialNear
+    local partialSliceTop = TITLE_WALL_TL_Y - TITLE_WALL_TOP_HEIGHT * alphaPartialNear
+    local partialSliceBot = TITLE_WALL_BL_Y + TITLE_WALL_BOT_HEIGHT * alphaPartialNear
+    local partialSliceTopFar = TITLE_WALL_TL_Y - TITLE_WALL_TOP_HEIGHT * alphaPartialFar
+    local partialSliceBotFar = TITLE_WALL_BL_Y + TITLE_WALL_BOT_HEIGHT * alphaPartialFar
 
-    -- todo: figure out why not drawing partial triang
 
     ttri(
         partialSliceLeft, partialSliceTopFar,
@@ -1826,21 +1845,26 @@ function State_MainMenu:draw()
         partialFar, partialFar, partialNear
     )
 
+    tri(
+        partialSliceRight, partialSliceBot,
+        partialSliceRight, partialSliceTop,
+        partialSliceLeft, partialSliceBotFar,
+        Pal.Cyan
+    )
 
     for slice=1,TITLE_WALL_N_TEXTURE_SLICES do
         local dSliceFar = TITLE_WALL_SLICE_DEPTH * (TITLE_WALL_N_TEXTURE_SLICES - slice + 1) + TITLE_WALL_FRONT_DIST + dOff
         local dInvFar = 1 / dSliceFar
         local dInvNear = 1 / (dSliceFar - TITLE_WALL_SLICE_DEPTH)
-        local invDist = nearInv - farInv
-        local alphaSliceNear = (dInvNear - farInv) / invDist
-        local alphaSliceFar = (dInvFar - farInv) / invDist
+        local alphaSliceNear = (dInvNear - TITLE_WALL_FAR_INV) / TITLE_WALL_INV_DIST
+        local alphaSliceFar = (dInvFar - TITLE_WALL_FAR_INV) / TITLE_WALL_INV_DIST
 
-        local sliceLeft = TITLE_WALL_TL_X + wallWidth * alphaSliceFar
-        local sliceRight = TITLE_WALL_TL_X + wallWidth * alphaSliceNear
-        local sliceTopNear = TITLE_WALL_TL_Y - wallTopHeight * alphaSliceNear
-        local sliceBotNear = TITLE_WALL_BL_Y + wallBotHeight * alphaSliceNear
-        local sliceTopFar = TITLE_WALL_TL_Y - wallTopHeight * alphaSliceFar
-        local sliceBotFar = TITLE_WALL_BL_Y + wallBotHeight * alphaSliceFar
+        local sliceLeft = TITLE_WALL_TL_X + TITLE_WALL_WIDTH * alphaSliceFar
+        local sliceRight = TITLE_WALL_TL_X + TITLE_WALL_WIDTH * alphaSliceNear
+        local sliceTopNear = TITLE_WALL_TL_Y - TITLE_WALL_TOP_HEIGHT * alphaSliceNear
+        local sliceBotNear = TITLE_WALL_BL_Y + TITLE_WALL_BOT_HEIGHT * alphaSliceNear
+        local sliceTopFar = TITLE_WALL_TL_Y - TITLE_WALL_TOP_HEIGHT * alphaSliceFar
+        local sliceBotFar = TITLE_WALL_BL_Y + TITLE_WALL_BOT_HEIGHT * alphaSliceFar
 
         ttri(
             sliceLeft, sliceTopFar,
