@@ -1770,7 +1770,8 @@ function State_MainMenu.new()
 end
 
 function State_MainMenu:enter()
-    GenerateRandomLevel(128)
+    -- GenerateRandomLevel(128)
+    GenerateRandomLevel(math.random(0xFFFF))
 
     Pager.sync(PageMasks.Tiles | PageMasks.Sprites, TITLE_TILE_PAGE, false)
     QueueSong(Songs.Title)
@@ -1805,10 +1806,40 @@ function DrawWallSlice(farDepth, nearDepth, us)
     local alphaFar = (qFar - TITLE_WALL_FAR_INV) / TITLE_WALL_INV_DIST
     local alphaNear = (qNear - TITLE_WALL_FAR_INV) / TITLE_WALL_INV_DIST
 
-    local tlx = TITLE_WALL_TL_X + TITLE_WALL_WIDTH * alphaFar
-    local trx = TITLE_WALL_TL_X + TITLE_WALL_WIDTH * alphaNear
+    local left = TITLE_WALL_TL_X + TITLE_WALL_WIDTH * alphaFar
+    local right = TITLE_WALL_TL_X + TITLE_WALL_WIDTH * alphaNear
     local tly = TITLE_WALL_TL_Y - TITLE_WALL_TOP_HEIGHT * alphaFar
-    -- todo finish
+    local bly = TITLE_WALL_BL_Y + TITLE_WALL_BOT_HEIGHT * alphaFar
+    local try = TITLE_WALL_TR_Y - TITLE_WALL_TOP_HEIGHT * alphaNear
+    local bry = TITLE_WALL_BL_Y + TITLE_WALL_BOT_HEIGHT * alphaNear
+
+    local dFar = 1 / alphaFar
+    local dNear = 1 / alphaNear
+
+    local leftU = 0
+    local rightU = us * TITLE_WALL_PW
+
+    ttri(
+        left, tly,
+        left, bly,
+        right, try,
+        leftU, TITLE_WALL_V_T,
+        leftU, TITLE_WALL_V_B,
+        rightU, TITLE_WALL_V_T,
+        0, 16,
+        dFar, dFar, dNear
+    )
+
+    ttri(
+        left, bly,
+        right, bry,
+        right, try,
+        leftU, TITLE_WALL_V_B,
+        rightU, TITLE_WALL_V_B,
+        rightU, TITLE_WALL_V_T,
+        0, 16,
+        dFar, dNear, dNear
+    )
 end
 
 
@@ -1820,6 +1851,7 @@ function State_MainMenu:draw()
     -- draw partial wall slice
     local partialFar = TITLE_WALL_FRONT_DIST + dOff
     local partialNear = TITLE_WALL_FRONT_DIST + 0.01
+    local partialWidthProp = (partialFar - partialNear) / TITLE_WALL_SLICE_DEPTH
     local partialInvFar = 1 / partialFar
     local partialInvNear = 1 / partialNear
     local alphaPartialFar = (partialInvFar - TITLE_WALL_FAR_INV) / TITLE_WALL_INV_DIST
@@ -1833,7 +1865,7 @@ function State_MainMenu:draw()
     local partialSliceTopFar = TITLE_WALL_TL_Y - TITLE_WALL_TOP_HEIGHT * alphaPartialFar
     local partialSliceBotFar = TITLE_WALL_BL_Y + TITLE_WALL_BOT_HEIGHT * alphaPartialFar
 
-
+--[[
     ttri(
         partialSliceLeft, partialSliceTopFar,
         partialSliceLeft, partialSliceBotFar,
@@ -1850,7 +1882,9 @@ function State_MainMenu:draw()
         partialSliceRight, partialSliceTop,
         partialSliceLeft, partialSliceBotFar,
         Pal.Cyan
-    )
+    )--]]
+
+    DrawWallSlice(partialFar, partialNear, partialWidthProp)
 
     for slice=1,TITLE_WALL_N_TEXTURE_SLICES do
         local dSliceFar = TITLE_WALL_SLICE_DEPTH * (TITLE_WALL_N_TEXTURE_SLICES - slice + 1) + TITLE_WALL_FRONT_DIST + dOff
