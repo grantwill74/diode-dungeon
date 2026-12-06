@@ -1810,7 +1810,7 @@ function DrawWallSlice(farDepth, nearDepth, us)
     local right = TITLE_WALL_TL_X + TITLE_WALL_WIDTH * alphaNear
     local tly = TITLE_WALL_TL_Y - TITLE_WALL_TOP_HEIGHT * alphaFar
     local bly = TITLE_WALL_BL_Y + TITLE_WALL_BOT_HEIGHT * alphaFar
-    local try = TITLE_WALL_TR_Y - TITLE_WALL_TOP_HEIGHT * alphaNear
+    local try = TITLE_WALL_TL_Y - TITLE_WALL_TOP_HEIGHT * alphaNear
     local bry = TITLE_WALL_BL_Y + TITLE_WALL_BOT_HEIGHT * alphaNear
 
     local dFar = 1 / alphaFar
