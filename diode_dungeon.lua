@@ -1885,7 +1885,7 @@ function State_MainMenu:draw()
     spr(TITLE_DIODE_SPR, TITLE_DIODE_X, TITLE_DIODE_Y, Pal.Black, 1, 0, 0, TITLE_DIODE_W, 1)
     spr(TITLE_DUNGEON_SPR, TITLE_DUNGEON_X, TITLE_DUNGEON_Y, Pal.Black, 1, 0, 0, TITLE_DUNGEON_W, 1)
 
-    print(self.titleText.text, TITLE_TEXT_X, TITLE_TEXT_Y, Pal.Blue)
+    -- print(self.titleText.text, TITLE_TEXT_X, TITLE_TEXT_Y, Pal.Blue)
 end
 
 ---@class Message
@@ -3070,10 +3070,14 @@ end
 -- 027:ffeeeeeeeeeeeeeeeeeeeeeeeeeeddddddddeeeefeeeeeeeeeeecccceccccccc
 -- 028:eeeeeeefeeeeeeefeeeeeddddddddeeeeeeeeeeeeeeeeccccccccccccccccccc
 -- 029:fd000000fed00000dddd0000eefd0000efed0000ceed0000ceed0000ceed0000
+-- 032:9999990099999990988888999800008998000008980000009800000098000000
+-- 033:0000990000000900000009009000090099000900899009000899090000890900
 -- 042:0000eede0000eede0000eede0000eede0000eede0000eede0000eede0000eede
 -- 043:ecccccccecccffccecccccfcecccc99cecccc99cecccc99cecccc99ceccccccc
 -- 044:cccffcccccfccccccc99cccccc99cccccc99cccccc99cccccccccccccccccccc
 -- 045:ceed0000ceed0000ceed0000ceed0000ceed0000ceed0000ceed0000ceed0000
+-- 048:9800000098000000980000009800000098000009999999999999999800000000
+-- 049:0089090000990900099809009980090098000900800009000000990000000000
 -- 058:0000eede0000eede0000eede0000eede00000ede000000df0000000d00000000
 -- 059:eccccccceccccccceccccccceccceeeefeeeeeeeeeeeeddddddddfff000eeeff
 -- 060:cffcccccccccccccccccceeeeeeeeeeeeeeeeddddddddd00f0000000e0000000
