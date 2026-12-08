@@ -1507,8 +1507,6 @@ function AnimState:tick()
         end
         self.t = 0
     end
-
-    -- TODO: fix
 end
 
 ---@return AnimFrame
@@ -1696,6 +1694,20 @@ TITLE_FRIEND_TH = 7
 TITLE_FRIEND_PX = 160
 TITLE_FRIEND_PY = 50
 
+TITLE_DIODE_SPR = 0
+TITLE_DIODE_W = 4
+TITLE_DIODE_X = 20
+TITLE_DIODE_Y = 20
+
+TITLE_DUNGEON_SPR = 16
+TITLE_DUNGEON_W = 7
+TITLE_DUNGEON_X = 30
+TITLE_DUNGEON_Y = 30
+
+TITLE_TM_SPR = 23
+TITLE_TM_X = 50
+TITLE_TM_Y = 25
+
 ---@type integer[]
 TITLE_FRIEND_FRAMES = {
     256,
@@ -1845,82 +1857,18 @@ end
 
 function State_MainMenu:draw()
     -- split wall into slices for texture repetition
-    
     local dOff = TITLE_WALL_D_PER_TICK * self.friendAnimT + 0.01
 
     -- draw partial wall slice
     local partialFar = TITLE_WALL_FRONT_DIST + dOff
     local partialNear = TITLE_WALL_FRONT_DIST + 0.01
     local partialWidthProp = (partialFar - partialNear) / TITLE_WALL_SLICE_DEPTH
-    local partialInvFar = 1 / partialFar
-    local partialInvNear = 1 / partialNear
-    local alphaPartialFar = (partialInvFar - TITLE_WALL_FAR_INV) / TITLE_WALL_INV_DIST
-    local alphaPartialNear = (partialInvNear - TITLE_WALL_FAR_INV) / TITLE_WALL_INV_DIST
-    local partialWidth = (partialFar - partialNear) / TITLE_WALL_DEPTH
-
-    local partialSliceLeft = TITLE_WALL_TL_X + TITLE_WALL_WIDTH * alphaPartialFar
-    local partialSliceRight = TITLE_WALL_TL_X + TITLE_WALL_WIDTH * alphaPartialNear
-    local partialSliceTop = TITLE_WALL_TL_Y - TITLE_WALL_TOP_HEIGHT * alphaPartialNear
-    local partialSliceBot = TITLE_WALL_BL_Y + TITLE_WALL_BOT_HEIGHT * alphaPartialNear
-    local partialSliceTopFar = TITLE_WALL_TL_Y - TITLE_WALL_TOP_HEIGHT * alphaPartialFar
-    local partialSliceBotFar = TITLE_WALL_BL_Y + TITLE_WALL_BOT_HEIGHT * alphaPartialFar
-
---[[
-    ttri(
-        partialSliceLeft, partialSliceTopFar,
-        partialSliceLeft, partialSliceBotFar,
-        partialSliceRight, partialSliceTop,
-        TITLE_WALL_U_L, TITLE_WALL_V_T,
-        TITLE_WALL_U_L, TITLE_WALL_V_B,
-        TITLE_WALL_U_R, TITLE_WALL_V_T,
-        0, 16,
-        partialFar, partialFar, partialNear
-    )
-
-    tri(
-        partialSliceRight, partialSliceBot,
-        partialSliceRight, partialSliceTop,
-        partialSliceLeft, partialSliceBotFar,
-        Pal.Cyan
-    )--]]
 
     DrawWallSlice(partialFar, partialNear, partialWidthProp)
 
     for slice=1,TITLE_WALL_N_TEXTURE_SLICES do
         local dSliceFar = TITLE_WALL_SLICE_DEPTH * (TITLE_WALL_N_TEXTURE_SLICES - slice + 1) + TITLE_WALL_FRONT_DIST + dOff
-        local dInvFar = 1 / dSliceFar
-        local dInvNear = 1 / (dSliceFar - TITLE_WALL_SLICE_DEPTH)
-        local alphaSliceNear = (dInvNear - TITLE_WALL_FAR_INV) / TITLE_WALL_INV_DIST
-        local alphaSliceFar = (dInvFar - TITLE_WALL_FAR_INV) / TITLE_WALL_INV_DIST
-
-        local sliceLeft = TITLE_WALL_TL_X + TITLE_WALL_WIDTH * alphaSliceFar
-        local sliceRight = TITLE_WALL_TL_X + TITLE_WALL_WIDTH * alphaSliceNear
-        local sliceTopNear = TITLE_WALL_TL_Y - TITLE_WALL_TOP_HEIGHT * alphaSliceNear
-        local sliceBotNear = TITLE_WALL_BL_Y + TITLE_WALL_BOT_HEIGHT * alphaSliceNear
-        local sliceTopFar = TITLE_WALL_TL_Y - TITLE_WALL_TOP_HEIGHT * alphaSliceFar
-        local sliceBotFar = TITLE_WALL_BL_Y + TITLE_WALL_BOT_HEIGHT * alphaSliceFar
-
-        ttri(
-            sliceLeft, sliceTopFar,
-            sliceLeft, sliceBotFar,
-            sliceRight, sliceTopNear,
-            TITLE_WALL_U_L, TITLE_WALL_V_T,
-            TITLE_WALL_U_L, TITLE_WALL_V_B,
-            TITLE_WALL_U_R, TITLE_WALL_V_T,
-            0, 16,
-            dSliceFar, dSliceFar, dSliceFar - TITLE_WALL_SLICE_DEPTH
-        )
-
-        ttri(
-            sliceRight, sliceTopNear,
-            sliceLeft, sliceBotFar,
-            sliceRight, sliceBotNear,
-            TITLE_WALL_U_R, TITLE_WALL_V_T,
-            TITLE_WALL_U_L, TITLE_WALL_V_B,
-            TITLE_WALL_U_R, TITLE_WALL_V_B,
-            0, 16,
-            dSliceFar - TITLE_WALL_SLICE_DEPTH, dSliceFar, dSliceFar - TITLE_WALL_SLICE_DEPTH
-        )
+        DrawWallSlice(dSliceFar, dSliceFar - TITLE_WALL_SLICE_DEPTH)
     end
 
     local friendFrame = math.min(#TITLE_FRIEND_FRAMES - 1, self.friendAnimT // TITLE_FRIEND_TICKS_PER_FRAME) + 1
@@ -1932,6 +1880,10 @@ function State_MainMenu:draw()
         TITLE_FRIEND_PX + TITLE_FRIEND_HAT_OFFX,
         TITLE_FRIEND_PY + TITLE_FRIEND_HAT_OFFY + TITLE_FRIEND_HAT_YOFFS[friendFrame],
         Pal.Black, 1, 0, 0, TITLE_FRIEND_HAT_TW, TITLE_FRIEND_HAT_TH)
+
+
+    spr(TITLE_DIODE_SPR, TITLE_DIODE_X, TITLE_DIODE_Y, Pal.Black, 1, 0, 0, TITLE_DIODE_W, 1)
+    spr(TITLE_DUNGEON_SPR, TITLE_DUNGEON_X, TITLE_DUNGEON_Y, Pal.Black, 1, 0, 0, TITLE_DUNGEON_W, 1)
 
     print(self.titleText.text, TITLE_TEXT_X, TITLE_TEXT_Y, Pal.Blue)
 end
@@ -3098,10 +3050,22 @@ end
 -- </TILES>
 
 -- <TILES1>
+-- 000:9990000990099009900009099000009990000099900009099009900999900009
+-- 001:0000999900090000000900000090000000900000000900000009000000009999
+-- 002:0009990090090099900900000909000009090000900900009009009900099900
+-- 003:0009999900090009900990000909090009099000900900000009000900099999
 -- 010:000000000000000000000000000000000000000000000000000000000000000f
 -- 011:0000000000000000000000000000000000000000000000000fffffffffffffff
 -- 012:000000000000000000000ffe0000f00f000ff00f000f000f0000000fff00dddf
 -- 013:000000000000000000000000e0000000e0000000e0000000e0000000f0000000
+-- 016:9990000990099000900009009000009090000090900009009009900099900000
+-- 017:9000990990000909900009099000090990000909900009099000090909999009
+-- 018:0000900090009009090090900090909000909090000990900000900900009000
+-- 019:9999099900000900000009900999090900090990000909000009090099900999
+-- 020:9900999909090000000900000009000000090000000900000909000099009999
+-- 021:0090000990990009909090099090090990900909909000999090000900900009
+-- 022:0000099000009990000999000009900000000000099000000990000000000000
+-- 023:0000000009000000999099990909090909090009000000000000000000000000
 -- 026:000000ff0000eeee0000eeee0000eeee0000eedd0000eede0000eede0000eede
 -- 027:ffeeeeeeeeeeeeeeeeeeeeeeeeeeddddddddeeeefeeeeeeeeeeecccceccccccc
 -- 028:eeeeeeefeeeeeeefeeeeeddddddddeeeeeeeeeeeeeeeeccccccccccccccccccc
@@ -3161,33 +3125,33 @@ end
 -- 187:ddddd99dddddddddddddddddddddddddddddddddddddeeeeeeeeeeeeeeeeeeee
 -- 188:dddddddddddddedddddeedddddddddddddddddeeeeeeeeeeeeeeeeeeeeeeeedd
 -- 189:ddeeed00ddeeed00ddeeed00ddeeed00eefeed00eeefed00eeeefd00ddddd000
--- 192:eeeeeee8888888e8888888ee888888ef888888ef888888ef888888efe88888ef
--- 193:8888e8888888e888eeeee888ffffe88effffeeeeffffffe8ffffffe8ffffffe8
--- 194:8e8888888e8888888e888888eeeeeeee88888888888888888888888e8888888e
--- 195:eeeeeeeeeffffffeeffffffeeefffffe8efffffe8efffffeeeeeeeee88888888
+-- 192:eeeeeee8888888e0888888ee888888ef888888ef888888ef088888efe00000e0
+-- 193:8888e8880000e888eeeee880ffffe00effffeeeeffffffe9ffffffe800ffffe8
+-- 194:8e8888888e8888880e000000eeeeeeee99999999888888888888888e8888888e
+-- 195:eeeeeeeeeffffffeeffffffeeefffffe9efffffe8e00000eeeeeeeee99999999
 -- 202:00eedfee000edddd0000000d0000000d000000ee000ddeee00dddeee0dddddd0
 -- 203:eeeeddddddddeeeeeeeeaaaaedeaaaaaedaaaaaaeaeeaaaa0eaaeeee0eeeaaaa
 -- 204:dddddd00eeeee000aaadd000aaaade00aaaadeedaaee0eddeeea00ddaaae000d
 -- 205:0000000000000000000000000ccc0000dccccc00cccccc00cccccc00dcccc000
--- 208:eeeeeeeeefffffffefffffffefffffffefffffffefffffffefffffffeeeeeeee
--- 209:eeffffe8feffffe8feeeeeeefefffffffefffffffefffffffefffffffeffffff
--- 210:8888888e88888888eee88888ffe88888feeeeeeefefffffffefffffffeffffff
--- 211:88888888e8888888e8888888e8888888eee88888ffe88888ffe88888feeeeeee
+-- 208:eeeeeeeeefffffffefffffffefffffffefffffffefffffffe0000000eeeeeeee
+-- 209:eeffffe8fe0000e0feeeeeeefe888888fe888888fe888888fe8888880e000888
+-- 210:8888888e00088888eee8888888e000008eeeeeee8effffff8effffff8effffff
+-- 211:88888888e8888888e8888888e8888888eee88888ffe88888f0e00000feeeeeee
 -- 218:0dddddd00ddddd000ddddd000888800088888800888008088808808888088888
 -- 219:00eeeeee000e00000d0e0000ddd0eeeeddd000000d0000008000000000000000
 -- 220:eee000000e0000000ed00000eddd00000ddd000000dee00800eeee80000ee800
 -- 221:000000000000000000888800088888808888888008800880880ff088880ff088
--- 224:888e888e888e8888888e8888888e8888888e8888888e888e888e888e888e888e
--- 225:eeeeefff8888efff8888efff8888effe8888effeeeeeeeeefffffffefffffffe
--- 226:fefffffffefffffffeffffffeeeeeeee8888888e8888888e8888888e8888888e
--- 227:fe888888fe888888fee88888ffe88888ffe88888ffe88888ffe88888eeeeee88
+-- 224:888e888e888e8888888e8888888e8888888e8880888e888e888e888e000e000e
+-- 225:eeeee8888888e8888888e8808888e88e0000e00eeeeeeeeefffffffefffffffe
+-- 226:8effffff8effffff0e000000eeeeeeee8888888e8888888e8888888e8888888e
+-- 227:fe888888fe888888fee88888ffe88888ffe88888ffe8888800e00088eeeeee88
 -- 234:8808888088008800888008008888800008880000000000000000000000000000
 -- 236:0000880000008800000088080000080800000888000000880000000800000000
 -- 237:8880088888888888888888888800088880fff08880fff08880fff08088888800
--- 240:eeeeeeee8888888e8888888e8888888e8888888e8888888e8888888e8888888e
--- 241:fffffffefffffffefffffffeffffffeeeeeeeee8888888e8888888e8888888e8
--- 242:8888888e8888888eeeeeeeee88888eff88888eff88888eff88888eff88888eee
--- 243:fffffe88fffffeeefffffe88fffffe88fffffe88fffffe88fffffe88eeeeee88
+-- 240:eeeeeeee8888888e8888888e8888888e8888888e8888888e8888888e0000000e
+-- 241:fffffffefffffffeffffff0e000000eeeeeeeee8888888e8888888e8888888e8
+-- 242:8888888e0000000eeeeeeeee88888eff88888eff88888eff88888e0088888eee
+-- 243:fffffe00fffffeeefffffe88fffffe88fffffe88fffffe8800000e88eeeeee00
 -- </TILES1>
 
 -- <SPRITES>
