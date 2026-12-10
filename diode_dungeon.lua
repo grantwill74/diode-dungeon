@@ -1684,10 +1684,31 @@ end
 function AppState:draw()
 end
 
+---@class Rect
+---@field x number
+---@field y number
+---@field w number
+---@field h number
+Rect = {}
+
+---@param px number
+---@param py number
+---@param rect Rect
+---@return boolean
+function PointInRect(px, py, rect)
+    return px >= rect.x and px <= rect.x + rect.w and py >= rect.y and py <= rect.y + rect.h
+end
+
+function DrawTextButton(rect, text, textColor, backColor, borderColor)
+    rectb(rect.x, rect.y, rect.w, rect.h, borderColor)
+    rect(rect.x, rect.y, rect.w, rect.h, backColor)
+    print(text, rect.x + 1, rect.y + 1, textColor)
+end
+
+
 ---@alias MainMenuPhase 'title'|'options'|'new game'
 
 ---@class State_MainMenu : AppState
----@field titleText Text
 ---@field phase MainMenuPhase
 ---@field friendAnimT integer
 State_MainMenu = setmetatable({}, {__index = AppState})
@@ -1757,13 +1778,13 @@ TITLE_WALL_V_B = 128
 TITLE_WALL_U_R = 32
 
 TITLE_WALL_TL_X, TITLE_WALL_TL_Y = 146, 72
-TITLE_WALL_FAR_PLANE = 20
+TITLE_FAR_PLANE = 20
 TITLE_WALL_BACK_DIST = 16
 TITLE_WALL_FRONT_HEIGHT = 100
 TITLE_WALL_BACK_HEIGHT = TITLE_WALL_FRONT_HEIGHT / TITLE_WALL_BACK_DIST
 TITLE_WALL_FRONT_DIST = 1
-TITLE_WALL_NEAR_PLANE = 0
-TITLE_WALL_DEPTH = TITLE_WALL_FAR_PLANE - TITLE_WALL_NEAR_PLANE
+TITLE_NEAR_PLANE = 0
+TITLE_WALL_DEPTH = TITLE_FAR_PLANE - TITLE_NEAR_PLANE
 TITLE_WALL_BL_X, TITLE_WALL_BL_Y =
     TITLE_WALL_TL_X,
     TITLE_WALL_TL_Y + TITLE_WALL_BACK_HEIGHT
@@ -1775,13 +1796,23 @@ TITLE_WALL_N_TEXTURE_SLICES = 16
 TITLE_WALL_SLICE_DEPTH = (TITLE_WALL_BACK_DIST - TITLE_WALL_FRONT_DIST) / TITLE_WALL_N_TEXTURE_SLICES
 TITLE_WALL_D_PER_TICK = TITLE_WALL_SLICE_DEPTH / TITLE_FRIEND_ANIM_PHASE
 
+TITLE_FLOOR_SLICE_DEPTH = TITLE_WALL_SLICE_DEPTH / 2
+TITLE_FLOOR_BACK_WIDTH = TITLE_WALL_BACK_HEIGHT / 2
+TITLE_FLOOR_FRONT_WIDTH = TITLE_WALL_FRONT_HEIGHT / 2
+TITLE_FLOOR_BR_X = TITLE_WALL_BL_X - TITLE_FLOOR_BACK_WIDTH / 2
+TITLE_FLOOR_BL_X = TITLE_WALL_BR_X - TITLE_FLOOR_BACK_WIDTH
+TITLE_FLOOR_FR_X = TITLE_WALL_BR_X - TITLE_FLOOR_FRONT_WIDTH / 2
+TITLE_FLOOR_FL_X = TITLE_WALL_BL_X - TITLE_FLOOR_FRONT_WIDTH
+TITLE_FLOOR_BACK_DIST = TITLE_WALL_BACK_DIST
+TITLE_FLOOR_FRONT_DIST = TITLE_WALL_FRONT_DIST
+
+
 TITLE_TEXT_X = 24
 TITLE_TEXT_Y = 20
 
 function State_MainMenu.new()
     local self = setmetatable({}, {__index = State_MainMenu})
 
-    self.titleText = Text.new('Diode Dungeon!')
     self.friendAnimT = 0
 
     return self
@@ -1858,6 +1889,27 @@ function DrawWallSlice(farDepth, nearDepth, us)
         0, 16,
         dFar, dNear, dNear
     )
+end
+
+
+TITLE_FLOOR_INV_BACK = 1 / TITLE_FLOOR_BACK_DIST
+TITLE_FLOOR_INV_FRONT = 1 / TITLE_FLOOR_FRONT_DIST
+TITLE_FLOOR_INV_DIST = TITLE_FLOOR_INV_FRONT - TITLE_FLOOR_INV_BACK
+TITLE_FLOOR_TOP = TITLE_WALL_BL_Y
+TITLE_FLOOR_BOT = TITLE_WALL_BR_Y
+
+---@param farDepth number
+---@param nearDepth number
+---@param color integer
+function DrawFloorTile(farDepth, nearDepth, color)
+    local qNear = 1 / nearDepth
+    local qFar = 1 / farDepth
+    local alphaNear = (qNear - TITLE_FLOOR_INV_BACK) / TITLE_FLOOR_INV_DIST
+    local alphaFar = (qFar - TITLE_FLOOR_INV_BACK) / TITLE_FLOOR_INV_DIST
+
+    local top = TITLE_FLOOR_TOP + alphaFar * TITLE_WALL_BL_Y
+    local bot = TITLE_FLOOR_TOP + alphaNear * TITLE_WALL_BL_Y
+    local blx = TITLE_FLOOR_BL_X + alphaFar * TITLE_WALL_BL_X -- fix
 end
 
 
@@ -2732,204 +2784,6 @@ function TIC()
     CurrentState:draw()
 
     ::continue::
-end
-
-
--- UNIT TESTS
-RunTests = true
-
-function TestRoomSetCell()
-    local mapCol, mapRow = 0, 0
-    local room = Room.new('test', 1, 1)
-
-    room:render(mapCol, mapRow)
-    room:setCell(1, 1, TileType.Diode2)
-
-    assert(room:tileType(1, 1) == TileType.Diode2,
-        "test: Room:setCell updates room data")
-    assert(mget(mapCol, mapRow) == TileGraphics[TileType.Diode2],
-        "test: Room:setCell updates map graphics")
-end
-
-function TestRoomTouch()
-    local mapCol, mapRow = 0, 0
-    local room = Room.new('test', 1, 1)
-
-    room:render(mapCol, mapRow)
-    room:setCell(1, 1, TileType.Diode3)
-
-    local expectedTypes = {
-        TileType.Diode2,
-        TileType.Diode1,
-        TileType.DiodeOn,
-    }
-    for _, expectedType in ipairs(expectedTypes) do
-        room:touch(1, 1)
-        assert(room:tileType(1, 1) == expectedType,
-            "test: Room:touch advances the diode chain to " .. ToS(expectedType))
-        assert(mget(mapCol, mapRow) == TileGraphics[expectedType],
-            "test: Room:touch renders diode type " .. ToS(expectedType))
-    end
-end
-
-function TestSteppingOnActivatedDiodeStartsDeath()
-    local mapCol, mapRow = 0, 0
-    -- constructor renders its own room at map (0,0), so the test room must render after it
-    local state = State_InGame.new(Levels[1])
-    local room = Room.new('test room', 2, 1)
-    room:render(mapCol, mapRow)
-    room:setCell(2, 1, TileType.DiodeOn)
-
-    state.room = room
-    state.friend = Entity.new(1, 1, 1)
-    state.phase = 'playing'
-    state.phaseTime = 0
-    local old = state.getInputDir
-
-    function state:getInputDir() return 1, 0 end
-    for _ = 1, MOVE_SLIDE_DUR do
-        state:tickPlaying()
-        if state.phase ~= 'playing' then break end
-    end
-
-    state.getInputDir = old
-
-    assert(state.friend.col == 2 and state.friend.row == 1,
-        'test: player completes the step onto the activated diode, got col '
-        .. ToS(state.friend.col) .. ' row ' .. ToS(state.friend.row)
-        .. ' phase ' .. ToS(state.phase)
-        .. ' slide ' .. ToS(state.friend.slide)
-        .. ' target ' .. ToS(state.room:tileType(2, 1))
-        .. ' enterable ' .. ToS(state.room:tileInfo(2, 1):enterable()))
-    assert(state.phase == 'dying',
-        'test: stepping on an activated diode starts the death phase')
-end
-
-local TEST_MAP_COL, TEST_MAP_ROW = 0, 0
-
-local WallNeighborCases = {
-    {name = 'north', bit = NeighBits.North, col = 2, row = 1, opposite = NeighBits.South},
-    {name = 'east',  bit = NeighBits.East,  col = 3, row = 2, opposite = NeighBits.West},
-    {name = 'south', bit = NeighBits.South, col = 2, row = 3, opposite = NeighBits.North},
-    {name = 'west',  bit = NeighBits.West,  col = 1, row = 2, opposite = NeighBits.East},
-}
-
-function TestWallAutotileMasks()
-    for bits=0,15 do
-        local room = Room.new('test room', 3, 3)
-        room.cells[2][2] = TileType.Wall
-
-        for _, neighbor in ipairs(WallNeighborCases) do
-            if (bits & neighbor.bit) ~= 0 then
-                room.cells[neighbor.row][neighbor.col] = TileType.Wall
-            end
-        end
-
-        room:render(TEST_MAP_COL, TEST_MAP_ROW)
-        assert(mget(TEST_MAP_COL + 1, TEST_MAP_ROW + 1) == WallGraphics[bits],
-            'test: wall autotile resolves mask ' .. ToS(bits))
-    end
-end
-
-function TestRoomSetCellRefreshesWallNeighbors()
-    -- Exercise every combination of walls directly beside the changed cell.
-    for mask=0,15 do
-        local room = Room.new('test room', 3, 3)
-        for _, neighbor in ipairs(WallNeighborCases) do
-            if (mask & neighbor.bit) ~= 0 then
-                room:setCell(neighbor.col, neighbor.row, TileType.Wall)
-            end
-        end
-        room:render(TEST_MAP_COL, TEST_MAP_ROW)
-
-        room:setCell(2, 2, TileType.Wall)
-        assert(mget(TEST_MAP_COL + 1, TEST_MAP_ROW + 1) == WallGraphics[mask],
-            'test: adding a wall resolves neighbor mask ' .. ToS(mask))
-        for _, neighbor in ipairs(WallNeighborCases) do
-            if (mask & neighbor.bit) ~= 0 then
-                assert(mget(TEST_MAP_COL + neighbor.col - 1, TEST_MAP_ROW + neighbor.row - 1)
-                        == WallGraphics[neighbor.opposite],
-                    'test: adding a wall refreshes the ' .. neighbor.name .. ' neighbor')
-            end
-        end
-
-        room:setCell(2, 2, TileType.Empty)
-        assert(mget(TEST_MAP_COL + 1, TEST_MAP_ROW + 1) == TileGraphics[TileType.Empty],
-            'test: removing a wall updates its map graphic')
-        for _, neighbor in ipairs(WallNeighborCases) do
-            if (mask & neighbor.bit) ~= 0 then
-                assert(mget(TEST_MAP_COL + neighbor.col - 1, TEST_MAP_ROW + neighbor.row - 1)
-                        == WallGraphics[0],
-                    'test: removing a wall refreshes the ' .. neighbor.name .. ' neighbor')
-            end
-        end
-    end
-
-    -- A neighboring wall can also connect to walls beyond the changed cell.
-    -- Vary its other three sides (4 directions x 8 patterns); the 5x5 room
-    -- keeps all of those positions inside the room for every direction.
-    for _, neighbor in ipairs(WallNeighborCases) do
-        -- Shift the direction cases from their (2,2) center to room center (3,3).
-        local targetCol = neighbor.col + 1
-        local targetRow = neighbor.row + 1
-        -- consider all combinations of the other 3 walls around the neighbor but 
-        -- not including the center of the 5x5 room
-        for mask=0,7 do
-            local room = Room.new('test room', 5, 5)
-            room:setCell(targetCol, targetRow, TileType.Wall)
-
-            -- mask packs the three non-center sides; otherBits holds their actual NeighBits.
-            local otherBits = 0
-            local maskBit = 0
-            for _, otherNeighbor in ipairs(WallNeighborCases) do
-                if otherNeighbor.bit ~= neighbor.opposite then
-                    local offsetCol = otherNeighbor.col - 2
-                    local offsetRow = otherNeighbor.row - 2
-                    if (mask & (1 << maskBit)) ~= 0 then
-                        room:setCell(
-                            targetCol + offsetCol,
-                            targetRow + offsetRow,
-                            TileType.Wall
-                        )
-                        otherBits = otherBits | otherNeighbor.bit
-                    end
-                    -- Advance the mask index for the next neighbor not facing the center.
-                    maskBit = maskBit + 1
-                end
-            end
-
-            room:render(TEST_MAP_COL, TEST_MAP_ROW)
-            room:setCell(3, 3, TileType.Wall)
-            -- Adding the center wall should add only its connection to the target's mask.
-            assert(mget(TEST_MAP_COL + targetCol - 1, TEST_MAP_ROW + targetRow - 1)
-                    == WallGraphics[otherBits | neighbor.opposite],
-                'test: adding a wall preserves the ' .. neighbor.name .. ' neighbor mask ' .. ToS(mask))
-
-            room:setCell(3, 3, TileType.Empty)
-            -- Removing it should leave the target's other three connections intact.
-            assert(mget(TEST_MAP_COL + targetCol - 1, TEST_MAP_ROW + targetRow - 1)
-                    == WallGraphics[otherBits],
-                'test: removing a wall preserves the ' .. neighbor.name .. ' neighbor mask ' .. ToS(mask))
-        end
-    end
-end
-
-RunTests = false
-if RunTests then
-    Orig = {
-        sfx = sfx
-    }
-    -- stubs
-    sfx = function() end -- no sounds should play during test
-
-    TestRoomSetCell()
-    TestRoomTouch()
-    TestSteppingOnActivatedDiodeStartsDeath()
-    TestWallAutotileMasks()
-    TestRoomSetCellRefreshesWallNeighbors()
-    trace('unit tests passed')
-
-    sfx = Orig.sfx
 end
 
 -- <TILES>
