@@ -1799,13 +1799,21 @@ TITLE_WALL_D_PER_TICK = TITLE_WALL_SLICE_DEPTH / TITLE_FRIEND_ANIM_PHASE
 TITLE_FLOOR_SLICE_DEPTH = TITLE_WALL_SLICE_DEPTH / 2
 TITLE_FLOOR_BACK_WIDTH = TITLE_WALL_BACK_HEIGHT / 2
 TITLE_FLOOR_FRONT_WIDTH = TITLE_WALL_FRONT_HEIGHT / 2
-TITLE_FLOOR_BR_X = TITLE_WALL_BL_X - TITLE_FLOOR_BACK_WIDTH / 2
-TITLE_FLOOR_BL_X = TITLE_WALL_BR_X - TITLE_FLOOR_BACK_WIDTH
-TITLE_FLOOR_FR_X = TITLE_WALL_BR_X - TITLE_FLOOR_FRONT_WIDTH / 2
-TITLE_FLOOR_FL_X = TITLE_WALL_BL_X - TITLE_FLOOR_FRONT_WIDTH
+
+-- confusing name warning: BL and BR refer to bottom left and right for walls
+-- but for floors they refer to back left and right. Because I was thinking about
+-- the problem differently when I named them.
+TITLE_FLOOR_X_OFF = -10
+TITLE_FLOOR_BR_X = TITLE_WALL_BL_X - TITLE_FLOOR_BACK_WIDTH / 2 + TITLE_FLOOR_X_OFF
+TITLE_FLOOR_BL_X = TITLE_WALL_BL_X - TITLE_FLOOR_BACK_WIDTH + TITLE_FLOOR_X_OFF
+TITLE_FLOOR_FR_X = TITLE_WALL_BR_X - TITLE_FLOOR_FRONT_WIDTH / 2 + TITLE_FLOOR_X_OFF
+TITLE_FLOOR_FL_X = TITLE_WALL_BL_X - TITLE_FLOOR_FRONT_WIDTH + TITLE_FLOOR_X_OFF
 TITLE_FLOOR_BACK_DIST = TITLE_WALL_BACK_DIST
 TITLE_FLOOR_FRONT_DIST = TITLE_WALL_FRONT_DIST
-
+TITLE_FLOOR_DEPTH = TITLE_FLOOR_BACK_DIST - TITLE_FLOOR_FRONT_DIST
+TITLE_N_FLOOR_TILES = 30 -- only half of these are drawn, the rest are gaps
+TITLE_N_FLOOR_TILE_DEPTH = TITLE_FLOOR_DEPTH / TITLE_N_FLOOR_TILES
+TITLE_FLOOR_ON_DEPTH = 2.7 -- turn on at this depth
 
 TITLE_TEXT_X = 24
 TITLE_TEXT_Y = 20
@@ -1906,10 +1914,18 @@ function DrawFloorTile(farDepth, nearDepth, color)
     local qFar = 1 / farDepth
     local alphaNear = (qNear - TITLE_FLOOR_INV_BACK) / TITLE_FLOOR_INV_DIST
     local alphaFar = (qFar - TITLE_FLOOR_INV_BACK) / TITLE_FLOOR_INV_DIST
-
+    -- y vals
     local top = TITLE_FLOOR_TOP + alphaFar * TITLE_WALL_BL_Y
     local bot = TITLE_FLOOR_TOP + alphaNear * TITLE_WALL_BL_Y
-    local blx = TITLE_FLOOR_BL_X + alphaFar * TITLE_WALL_BL_X -- fix
+    -- back x values (blx = back-left x, brx = back-right x)
+    local blx = TITLE_FLOOR_BL_X + alphaFar * TITLE_FLOOR_FL_X
+    local brx = TITLE_FLOOR_BR_X + alphaFar * TITLE_FLOOR_FR_X
+    -- front x values
+    local flx = TITLE_FLOOR_BL_X + alphaNear * TITLE_FLOOR_FL_X
+    local frx = TITLE_FLOOR_BR_X + alphaNear * TITLE_FLOOR_FR_X
+
+    tri(blx, top, brx, top, flx, bot, color)
+    tri(flx, bot, brx, top, frx, bot, color)
 end
 
 
@@ -1929,8 +1945,23 @@ function State_MainMenu:draw()
         DrawWallSlice(dSliceFar, dSliceFar - TITLE_WALL_SLICE_DEPTH)
     end
 
+    for tile=1, TITLE_N_FLOOR_TILES do
+        if tile % 2 == 0 then
+            local color = Pal.DrkGray
+
+            local farDepth = tile * TITLE_N_FLOOR_TILE_DEPTH + dOff
+            local nearDepth = farDepth - TITLE_N_FLOOR_TILE_DEPTH
+
+            if farDepth > TITLE_FLOOR_ON_DEPTH then color = Pal.White end
+
+            DrawFloorTile(farDepth, nearDepth, color)
+        end
+    end
+
     local friendFrame = math.min(#TITLE_FRIEND_FRAMES - 1, self.friendAnimT // TITLE_FRIEND_TICKS_PER_FRAME) + 1
     local friendFrameSpr = TITLE_FRIEND_FRAMES[friendFrame]
+
+    DrawFloorTile(10 + dOff, 5 + 0.01, Pal.Gray)
 
     spr(friendFrameSpr, TITLE_FRIEND_PX, TITLE_FRIEND_PY,
         Pal.Black, 1, 0, 0, TITLE_FRIEND_TW, TITLE_FRIEND_TH)
@@ -1946,8 +1977,6 @@ function State_MainMenu:draw()
         Pal.Black, 1, 0, 0, TITLE_DUNGEON_W, TITLE_DUNGEON_H)
     spr(TITLE_TM_SPR, TITLE_TM_X, TITLE_TM_Y,
         Pal.Black, 1, 0, 0, 1, 1)
-
-    -- print(self.titleText.text, TITLE_TEXT_X, TITLE_TEXT_Y, Pal.Blue)
 end
 
 ---@class Message
@@ -2050,7 +2079,7 @@ local DiffOrder = {
 
 local DiffNames = {
     'Easy',
-    'Medium',
+    'Med.',
     'Hard',
     'Dire'
 }
