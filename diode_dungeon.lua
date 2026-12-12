@@ -1695,6 +1695,9 @@ end
 function AppState:draw()
 end
 
+
+
+
 ---@class Rect
 ---@field x number
 ---@field y number
@@ -1716,12 +1719,18 @@ function DrawTextButton(brect, text, textColor, backColor, borderColor)
     print(text, brect.x + 1, brect.y + 1, textColor)
 end
 
+---@alias TextButton {text: string, rect: Rect}
+---@class Menu
+---@field buttons TextButton[]
+Menu = {}
+
 
 ---@alias MainMenuPhase 'title'|'options'|'new game'
 
 ---@class State_MainMenu : AppState
 ---@field phase MainMenuPhase
 ---@field friendAnimT integer
+---@field curSelected integer|nil
 State_MainMenu = setmetatable({}, {__index = AppState})
 
 TITLE_FRIEND_SPR = 10
@@ -1832,7 +1841,6 @@ TITLE_TEXT_Y = 20
 TITLE_BUTTONS_X = 20
 TITLE_BUTTONS_Y = 60
 
----@alias TextButton {text: string, rect: Rect}
 TITLE_BUTTON_W = 80
 TITLE_BUTTON_H = 8
 
@@ -1849,6 +1857,7 @@ function State_MainMenu.new()
     local self = setmetatable({}, {__index = State_MainMenu})
 
     self.friendAnimT = 0
+    self.curSelected = 1
 
     return self
 end
@@ -1865,6 +1874,14 @@ function State_MainMenu:leave()
 end
 
 function State_MainMenu:tick()
+    if not self.curSelected and btnp() then
+       self.curSelected = 1
+    end
+    if btnp(Buttons.Up) then self.curSelected = self.curSelected - 1 end
+    if btnp(Buttons.Down) then self.curSelected = self.curSelected + 1 end
+    if self.curSelected < 1 then self.curSelected = #TITLE_BUTTONS end
+    if self.curSelected > #TITLE_BUTTONS then self.curSelected = 1 end
+
     if MouseLeftJustReleased then
         return State_InGame.new(Levels[3])
     end
@@ -2004,10 +2021,10 @@ function State_MainMenu:draw()
         Pal.Black, 1, 0, 0, 1, 1)
 
 
-    for _,b in ipairs(TITLE_BUTTONS) do
+    for i,b in ipairs(TITLE_BUTTONS) do
         local backColor = Pal.Black
         local textColor = Pal.Gray
-        if PointInRect(MouseX, MouseY, b.rect) then
+        if PointInRect(MouseX, MouseY, b.rect) or self.curSelected == i then
             backColor = Pal.Gray
             textColor = Pal.Yellow
         end
@@ -2187,6 +2204,14 @@ Buttons = {
     X = 6,
     Y = 7,
 }
+
+ADDR_BUTTON_MAP = 0x14E04
+
+
+---@param name string
+function GetKeyboardMap(name)
+
+end
 
 CROUCH_KEY_1 = Buttons.X
 CROUCH_KEY_2 = Buttons.B
@@ -2535,9 +2560,25 @@ function State_InGame:tickDebrief()
     end
 end
 
+---@type table<string, integer>
 Keys = {
-    L = 12,
-    Shift = 64,
+    A = 1, B = 2, C = 3, D = 4, E = 5, F = 6, G = 7, H = 8,
+    I = 9, J = 10, K = 11, L = 12, M = 13, N = 14, O = 15, P = 16,
+    Q = 17, R = 18, S = 19, T = 20, U = 21, V = 22, W = 23, X = 24,
+    Y = 25, Z = 26,
+    ['0'] = 27, ['1'] = 28, ['2'] = 29, ['3'] = 30, ['4'] = 31,
+    ['5'] = 32, ['6'] = 33, ['7'] = 34, ['8'] = 35, ['9'] = 36,
+    ['-'] = 37, ['='] = 38, ['['] = 39, [']'] = 40,
+    ['\\'] = 41, [';'] = 42, ['\''] = 43, ['`'] = 44,
+    [','] = 45, ['.'] = 46, ['/'] = 47, Spc = 48, Tab = 49,
+    Entr = 50, Bksp = 51, Del = 52, Ins = 53, PgUp = 54, PgDn = 55,
+    Home = 56, End = 57, Up = 58, Down = 59, Left = 60, Right = 61,
+    Caps = 62, Ctrl = 63, Shift = 64, Alt = 65,
+}
+
+---@type table<integer, string>
+KeyNames = {
+
 }
 
 ---@alias InGameCheat 'skip_level'
