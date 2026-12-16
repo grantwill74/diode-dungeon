@@ -1930,12 +1930,22 @@ function State_MainMenu:tickTitle()
     self.curSelected = TitleWhichButtonHovered() or self.curSelected
 
     -- TODO: confirm button too
-    if MouseLeftJustReleased and self.curSelected == TITLE_RANDOM_LEVEL_BUTTON then
-        return State_InGame.new(Levels[RandomLevelIndex])
-    end
-
-    if MouseLeftJustReleased and self.curSelected == TITLE_CONTROL_MODE_BUTTON then
-        NextDisplayMode()
+    if MouseLeftJustReleased then
+        if self.curSelected == TITLE_HOW_TO_PLAY_BUTTON then
+            assert(false, 'not implemented yet')
+        end
+        if self.curSelected == TITLE_RANDOM_LEVEL_BUTTON then
+            return State_InGame.new(Levels[RandomLevelIndex])
+        end
+        if self.curSelected == TITLE_CAMPAIGN_BUTTON then
+            assert(false, 'not implemented yet')
+        end
+        if self.curSelected == TITLE_ENDLESS_BUTTON then
+            assert(false, 'not implemented yet')
+        end
+        if self.curSelected == TITLE_CONTROL_MODE_BUTTON then
+            NextDisplayMode()
+        end
     end
 end
 
@@ -2084,9 +2094,12 @@ function State_MainMenu:draw()
         Pal.Black, 1, 0, 0, 1, 1)
 
 
+    -- TODO: enable button conform on main menu
+    -- TODO: add bindings for it
+
     for i,b in ipairs(TITLE_BUTTONS) do
         local backColor = Pal.Black
-        local textColor = Pal.Gray
+        local textColor = Pal.White
         if self.curSelected == i then
             backColor = Pal.Gray
             textColor = Pal.Yellow
