@@ -691,27 +691,89 @@ function StopSong()
     SongQueued = nil
 end
 
+--- I expect this to be pretty expensive because there's no way to memcpy a 
+--- waveform except with 128 pokes every frame.
+--- Maybe we'll let it be toggleable?
+PCM_ENABLED = true
+
 PCM_ADR = 0x14e24
-PCM_LEN = 128 -- bytes
+PCM_BUF_LEN = 128 -- bytes
 PCM_FREQ = 7680 -- samples/sec
-PCM_ZERO = 128
+PCM_MID = 128
+PCM_MAX = 256
 
+
+SFX_FOOTFALL_BUF = {}
+SFX_FOOTFALL_N_SAMPLES = 768
+SFX_FOOTFALL_ENV_SLOPE = -1/SFX_FOOTFALL_N_SAMPLES/2
 SFX_FOOTFALL_AMP = 64
-SFX_FOOTFALL_ENV_RELEASE_SLOPE = -1
+
+-- TODO: footfall square wave
+
+--- No way to get the seed, so no way to really make this deterministic without
+--- also affecting downstream randomness.
+for i = 1, SFX_FOOTFALL_N_SAMPLES do
+    local volMod = math.max(0, PCM_MAX + i * SFX_FOOTFALL_ENV_SLOPE)
+    local samp = math.random(-SFX_FOOTFALL_AMP, SFX_FOOTFALL_AMP)
+    SFX_FOOTFALL_BUF[i] = PCM_MID + samp * volMod
+end
+
+---@class PcmSfxState
+---@field samples integer[]
+---@field pos integer
+PcmSfxState = {}
+
+function PcmSfxState.new(samples)
+    local self = setmetatable(samples, {__index = PcmSfxState})
+    self.samples = samples
+    self.pos = 1
+    return self
+end
+
+function PcmSfxState:samplesToPlayInOneFrame()
+    return math.min(PCM_BUF_LEN, #self.samples - self.pos + 1)
+end
+
+function PcmSfxState:playOneFrame()
+    if not self then return end
+    local samplesLeft = self:samplesToPlayInOneFrame()
+    for i = 1, samplesLeft do
+        poke(PCM_ADR + i - 1, self.samples[self.pos + i - 1])
+    end
+    self:advancePos()
+end
+
+function PcmSfxState:advancePos()
+    local samplesLeft = math.min(PCM_BUF_LEN, #self.samples - self.pos + 1)
+    self.pos = self.pos + samplesLeft
+end
+
+
+CurPcm = nil
+
+---If there is a PCM set and PCM playback is enabled, tick it for one frame.
+---If that tick causes the PCM to finish, clear the active pcm.
+---If there is a PCM set and PCM playback is not enabled, tick the PCM, but don't play.
+---and don't play anything.
+---If there is no PCM set, do nothing.
+function TickPcm()
+    if not CurPcm then return end
+    if PCM_ENABLED then CurPcm:playOneFrame() end
+    if CurPcm.pos > #CurPcm.samples then
+        CurPcm = nil
+    else
+        CurPcm:advancePos()
+    end
+end
+
+---@param pcmState PcmSfxState
+function SetCurrentPcm(pcmState)
+    CurPcm = pcmState
+end
+
 function PcmFootfall()
-    for i = 0, 127 do
-        local volMod = math.abs(SFX_FOOTFALL_AMP * (SFX_FOOTFALL_ENV_RELEASE_SLOPE * i) / i)
-        local samp = math.random(-SFX_FOOTFALL_AMP, SFX_FOOTFALL_AMP)
-        poke(PCM_ADR + i, PCM_ZERO + samp * volMod)
-    end
+    SetCurrentPcm(PcmSfxState.new(SFX_FOOTFALL_BUF))
 end
-
-function  PcmQuiet()
-    for i = 0, 127 do
-        poke(PCM_ADR + i, PCM_ZERO)
-    end
-end
-
 
 ---Information needed to retrieve a room from the map
 ---@class RoomInfo
@@ -3029,6 +3091,7 @@ function TIC()
     TickMouse()
     Pager.tick()
     TickSong()
+    TickPcm()
     -- starvation impossible because we tick first
     -- the state runs on any frame the pager is drained
     -- if state enqueus, it doesn't run until the pages are switched
