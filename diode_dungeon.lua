@@ -704,18 +704,33 @@ PCM_MAX = 256
 
 
 SFX_FOOTFALL_BUF = {}
-SFX_FOOTFALL_N_SAMPLES = 768
-SFX_FOOTFALL_ENV_SLOPE = -1/SFX_FOOTFALL_N_SAMPLES/2
-SFX_FOOTFALL_AMP = 64
+SFX_FOOTFALL_N_SAMPLES = 800
+SFX_FOOTFALL_ENV_SAMPLES = 512
+SFX_FOOTFALL_ENV_SLOPE = -1/SFX_FOOTFALL_N_SAMPLES
+SFX_FOOTFALL_AMP = 32
+SFX_FOOTFALL_FREQ_START = 220
+SFX_FOOTFALL_FREQ_END = 440
 
--- TODO: footfall square wave
--- TODO: maybe store in tile mem or something?
+-- future: we could store the data in unused tile mem and memcpy it. maybe?
+-- it's a lot of space, though
 
 --- No way to get the seed, so no way to really make this deterministic without
 --- also affecting downstream randomness.
 for i = 1, SFX_FOOTFALL_N_SAMPLES do
-    local volMod = math.max(0, PCM_MAX + i * SFX_FOOTFALL_ENV_SLOPE)
-    local samp = math.random(-SFX_FOOTFALL_AMP, SFX_FOOTFALL_AMP)
+    local volMod = math.max(0, 1 + i * SFX_FOOTFALL_ENV_SLOPE)
+    -- local samp = math.random(-SFX_FOOTFALL_AMP, SFX_FOOTFALL_AMP)
+    local freq = SFX_FOOTFALL_FREQ_END
+    if i < SFX_FOOTFALL_ENV_SAMPLES then
+        freq = (i / SFX_FOOTFALL_ENV_SAMPLES) *
+            (SFX_FOOTFALL_FREQ_END - SFX_FOOTFALL_FREQ_START) + SFX_FOOTFALL_FREQ_START
+    end
+    local period = PCM_FREQ / freq
+    local samp
+    if i % period < period/2 then
+        samp = SFX_FOOTFALL_AMP
+    else
+        samp = -SFX_FOOTFALL_AMP
+    end
     SFX_FOOTFALL_BUF[i] = PCM_MID + samp * volMod
 end
 
@@ -772,7 +787,7 @@ function SetCurrentPcm(pcmState)
     CurPcm = pcmState
 end
 
-function PcmFootfall()
+function PcmDiode()
     SetCurrentPcm(PcmSfxState.new(SFX_FOOTFALL_BUF))
 end
 
@@ -2641,7 +2656,6 @@ function State_InGame:tickPlaying()
             self.friend.row = s.destRow
             self.friend.col = s.destCol
             self.friend.slide = nil
-            PcmFootfall()
         end
     end
 
@@ -2654,6 +2668,7 @@ function State_InGame:tickPlaying()
 
         if Lightable(newTile) and not deadly then
             self.room:touch(self.friend.col, self.friend.row)
+            PcmDiode()
             -- sfx(Sfx.DiodeOn, 'C-3', 60, SfxChannel, 4)
         end
         local teleporterEligible = self.room.touchesLeft <= 0
