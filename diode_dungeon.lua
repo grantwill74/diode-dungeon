@@ -158,7 +158,7 @@ function ToS(value)
             table.insert(result, keys[i] .. "=" .. values[i])
         end
         return "{" .. table.concat(result, ",") .. "}"
-    elsXe
+    else
         return tostring(value)
     end
 end
