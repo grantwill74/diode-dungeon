@@ -206,6 +206,10 @@ function TickMouse()
     MouseX, MouseY = x, y
 end
 
+MOUSE_X_ADR = 0xFF84
+MOUSE_Y_ADR = 0xFF85
+
+
 PAL_MAP_ADDR = 0x3FF0
 
 ---@param index integer
@@ -842,16 +846,53 @@ function DialogBox.new(
     self.proceedPrompt = proceedPrompt
     self.tiles = tiles
     self.clientRect = rect
-    self.phase = 'opening'
+    -- self.phase = 'opening'
+    self.phase = 'waiting'
     return self
 end
 
 function DialogBox:draw()
-    for x=self.clientRect.x, self.clientRect.w-1, TILE_W do
-        for y=self.clientRect.y, self.clientRect.h-1, TILE_H do
-            spr(self.tiles.center, x, y)
+    for x=0, self.clientRect.w-1, TILE_W do
+        for y=0, self.clientRect.h-1, TILE_H do
+            spr(self.tiles.center, self.clientRect.x + x, self.clientRect.y + y)
         end
     end
+    spr(self.tiles.nw, self.clientRect.x - TILE_W, self.clientRect.y - TILE_H)
+    spr(self.tiles.ne, self.clientRect.x + self.clientRect.w, self.clientRect.y - TILE_H)
+    spr(self.tiles.sw, self.clientRect.x - TILE_W, self.clientRect.y + self.clientRect.h)
+    spr(self.tiles.se, self.clientRect.x + self.clientRect.w, self.clientRect.y + self.clientRect.h)
+    
+end
+
+function DialogBox:tick()
+
+end
+
+MainMenuNineSquare = {
+    nw = 196,
+    n = 197,
+    ne = 198,
+    w = 212,
+    center = 213,
+    e = 214,
+    sw = 228,
+    s = 229,
+    se = 230
+}
+
+TheDialogBox = nil
+TheDialogBox = DialogBox.new(
+    FRIEND_BLOOP_SFX, FRIEND_BLOOP_LOW, FRIEND_BLOOP_HIGH,
+    FRIEND_CHARS_PER_BLOOP, 2,
+    ">", MainMenuNineSquare, {x=25,y=25,w=100,h=100}
+)
+
+function DrawTheDialogBox()
+    if TheDialogBox then TheDialogBox:draw() end
+end
+
+function TickTheDialogBox()
+    if TheDialogBox then TheDialogBox:tick() end
 end
 
 ---Information needed to retrieve a room from the map
@@ -913,19 +954,19 @@ Levels = {
         bgm=Songs.Bgm3,
         rooms = {1, 2, 3, 4, 5, 6, 7, 8}
     },
-    
+
     {
         name='Circuitor Quarters',
         bgm=Songs.Bgm2,
         rooms = {9}
     },
-    
+
     {
         name='How to Play',
         bgm=Songs.HowToPlay,
         rooms = {#MapRooms - 3, #MapRooms - 2}
     },
-    
+
     {
         name='Random Room(s)',
         rooms = {RandomMapIndex},
@@ -2104,7 +2145,6 @@ function State_MainMenu:tickTitle()
     if self.curSelected > #TITLE_BUTTONS then self.curSelected = 1 end
     self.curSelected = TitleWhichButtonHovered() or self.curSelected
 
-    -- TODO: confirm button too
     if MouseLeftJustReleased or btnp(Buttons.A) or btnp(Buttons.X) then
         if self.curSelected == TITLE_HOW_TO_PLAY_BUTTON then
             return State_InGame.new(Levels[HowToPlayLevelIndex])
@@ -2131,7 +2171,7 @@ end
 ---@return State_InGame|nil
 function State_MainMenu:tick()
     self.friendAnimT = (self.friendAnimT + 1) % TITLE_FRIEND_ANIM_PHASE
-    
+
     if self.phase == 'title' then return self:tickTitle()
     elseif self.phase == 'campaign' then return self:tickCampaign() end
 end
@@ -2269,9 +2309,6 @@ function State_MainMenu:draw()
         Pal.Black, 1, 0, 0, 1, 1)
 
 
-    -- TODO: enable button conform on main menu
-    -- TODO: add bindings for it
-
     for i,b in ipairs(TITLE_BUTTONS) do
         local backColor = Pal.Black
         local textColor = Pal.White
@@ -2292,6 +2329,8 @@ function State_MainMenu:draw()
             SaveKeyDisplayMode()
         end
         DrawTextButton(b.rect, text, textColor, backColor, Pal.White)
+
+        DrawTheDialogBox()
     end
 end
 
@@ -3426,6 +3465,9 @@ end
 -- 193:8888e8880000e888eeeee880ffffe00effffeeeeffffffe9ffffffe800ffffe8
 -- 194:8e8888888e8888880e000000eeeeeeee99999999888888888888888e8888888e
 -- 195:eeeeeeeeeffffffeeffffffeeefffffe9efffffe8e00000eeeeeeeee99999999
+-- 196:0000000000dddddd0ddddddd0dd000000dd00eee0dd0e0000dd0e0000dd0e000
+-- 197:00000000dddddddddddddddd00000000eeeeeeee000000000000000000000000
+-- 198:00000000dddddd00ddddddd000000dd0eee00dd0000e0dd0000e0dd0000e0dd0
 -- 202:00eedfee000edddd0000000d0000000d000000ee000ddeee00dddeee0dddddd0
 -- 203:eeeeddddddddeeeeeeeeaaaaedeaaaaaedaaaaaaeaeeaaaa0eaaeeee0eeeaaaa
 -- 204:dddddd00eeeee000aaadd000aaaade00aaaadeedaaee0eddeeea00ddaaae000d
@@ -3434,6 +3476,9 @@ end
 -- 209:eeffffe8fe0000e0feeeeeeefe999999fe888888fe888888fe8888880e000888
 -- 210:8888888e00088888eee8888899e000008eeeeeee8effffff8effffff8effffff
 -- 211:88888888e8888888e8888888e8888888eee88888ffe88888f0e00000feeeeeee
+-- 212:0dd0e0000dd0e0000dd0e0000dd0e0000dd0e0000dd0e0000dd0e0000dd0e000
+-- 213:e0000000000e0000000000e00e0000000000e0000000000e00e0000000000e00
+-- 214:000e0dd0000e0dd0000e0dd0000e0dd0000e0dd0000e0dd0000e0dd0000e0dd0
 -- 218:0dddddd00ddddd000ddddd000888800088888800888008088808808888088888
 -- 219:00eeeeee000e00000d0e0000ddd0eeeeddd000000d0000008000000000000000
 -- 220:eee000000e0000000ed00000eddd00000ddd000000dee00800eeee80000ee800
@@ -3442,6 +3487,9 @@ end
 -- 225:eeeee8889999e8888888e8808888e88e0000e00eeeeeeeeefffffffefffffffe
 -- 226:8effffff8effffff0e000000eeeeeeee9999999e8888888e8888888e8888888e
 -- 227:fe999999fe888888fee88888ffe88888ffe88888ffe8888800e00088eeeeee88
+-- 228:0dd0e0000dd0e0000dd0e0000dd00eee0dd000000ddddddd00dddddd00000000
+-- 229:000000000000000000000000eeeeeeee00000000dddddddddddddddd00000000
+-- 230:000e0dd0000e0dd0000e0dd0eee00dd000000dd0ddddddd0dddddd0000000000
 -- 234:8808888088008800888008008888800008880000000000000000000000000000
 -- 236:0000880000008800000088080000080800000888000000880000000800000000
 -- 237:8880088888888888888888888800088880fff08880fff08880fff08088888800
