@@ -803,6 +803,8 @@ end
 ---@field charsPerBloop number
 ---@field ticksPerChar number
 ---@field lines string[]
+---@field program string[][]
+---@field programPos integer
 ---@field curLine integer
 ---@field curChar integer
 ---@field proceedPrompt string
@@ -814,14 +816,24 @@ DialogBox = {}
 
 -- Pixels per tick
 DIALOG_CLOSE_SPEED = 4
-DIALOG_OPEN_TIME = 20 -- ticks to fully open
+DIALOG_OPEN_TIME = 15 -- ticks to fully open
 DIALOG_OPEN_SPEED = 1/DIALOG_OPEN_TIME -- amount to open per tick
 DIALOG_LINE_HEIGHT = TILE_H
+DIALOG_DEFAULT_COLOR = Pal.White
 
 FRIEND_BLOOP_SFX = 7
 FRIEND_BLOOP_LOW = 40 -- in note value (not frequency)
 FRIEND_BLOOP_HIGH = 45
 FRIEND_CHARS_PER_BLOOP = 3
+
+TEST_BLOOP_PROGRAM = {
+    {"Hello"},
+    {
+        "This is a test of blooping",
+        "multiple lines..."
+    },
+    {"What do you think?"}
+}
 
 ---@param bloopSound integer
 ---@param bloopLo number
@@ -831,11 +843,12 @@ FRIEND_CHARS_PER_BLOOP = 3
 ---@param proceedPrompt string
 ---@param tiles NineSquare
 ---@param rect Rect
+---@param program string[][]
 ---@return DialogBox
 function DialogBox.new(
     bloopSound, bloopLo, bloopHi, charsPerBloop,
     ticksPerChar, proceedPrompt,
-    tiles, rect
+    tiles, rect, program
 )
     local self = setmetatable({}, {__index = DialogBox})
     self.bloopSound = bloopSound
@@ -848,9 +861,12 @@ function DialogBox.new(
     self.proceedPrompt = proceedPrompt
     self.tiles = tiles
     self.clientRect = rect
+    self.program = program
+    self.programPos = 1
     self.phase = 'opening'
     -- self.phase = 'waiting'
     self.phaseTime = 0
+    self.lines = {}
     return self
 end
 
@@ -898,14 +914,56 @@ function DialogBox:draw()
     spr(self.tiles.ne, clientRect.x + clientRect.w, clientRect.y - TILE_H, DialogBoxEdgeChroma)
     spr(self.tiles.sw, clientRect.x - TILE_W, clientRect.y + clientRect.h, DialogBoxEdgeChroma)
     spr(self.tiles.se, clientRect.x + clientRect.w, clientRect.y + clientRect.h, DialogBoxEdgeChroma)
+
+    if self.phase ~= 'blooping' and self.phase ~= 'waiting' then return end
+
+    for i=1, #self.lines do
+        print(self.lines[i], clientRect.x, clientRect.y + (i-1)*TILE_H, DIALOG_DEFAULT_COLOR)
+    end
 end
 
 function DialogBox:tick()
     if self.phase == 'opening' then
         self.phaseTime = self.phaseTime + 1
         if self.phaseTime >= DIALOG_OPEN_TIME then
-            self.phase = 'waiting'
+            self.phase = 'blooping'
+            self.phaseTime = 0
         end
+        return
+    end
+
+    if self.phase == 'blooping' then
+        if self.programPos > #self.program then
+            self.phase = 'waiting'
+            self.phaseTime = 0
+        end
+        local curInst = self.program[self.programPos]
+        local curInstLine = curInst[self.curLine]
+
+
+        if not curInstLine then
+            self.phase = 'waiting'
+            self.phaseTime = 0
+            return
+        end
+
+        if not self.lines[self.curLine] then
+            self.lines[self.curLine] = ''
+        end
+        
+        local destLine = self.lines[self.curLine]
+
+        self.phaseTime = self.phaseTime + 1
+        while self.phaseTime > self.ticksPerChar do
+            self.phaseTime = self.phaseTime - self.ticksPerChar
+            self.curChar = self.curChar + 1
+            -- todo: bloop sfx or count chars
+            if self.curChar > #curInstLine then
+                self.curChar = 1
+                self.curLine = self.curLine + 1
+            end
+        end
+        
     end
 end
 
