@@ -809,11 +809,13 @@ end
 ---@field tiles NineSquare
 ---@field clientRect Rect
 ---@field phase 'waiting'|'blooping'|'opening'|'closing'
+---@field phaseTime number
 DialogBox = {}
 
 -- Pixels per tick
 DIALOG_CLOSE_SPEED = 4
-DIALOG_OPEN_SPEED = 2
+DIALOG_OPEN_TIME = 20 -- ticks to fully open
+DIALOG_OPEN_SPEED = 1/DIALOG_OPEN_TIME -- amount to open per tick
 DIALOG_LINE_HEIGHT = TILE_H
 
 FRIEND_BLOOP_SFX = 7
@@ -846,26 +848,65 @@ function DialogBox.new(
     self.proceedPrompt = proceedPrompt
     self.tiles = tiles
     self.clientRect = rect
-    -- self.phase = 'opening'
-    self.phase = 'waiting'
+    self.phase = 'opening'
+    -- self.phase = 'waiting'
+    self.phaseTime = 0
     return self
 end
 
+---@type integer
+DialogBoxEdgeChroma = -1
+
 function DialogBox:draw()
-    for x=0, self.clientRect.w-1, TILE_W do
-        for y=0, self.clientRect.h-1, TILE_H do
-            spr(self.tiles.center, self.clientRect.x + x, self.clientRect.y + y)
+    local openAmountX = 1
+    local openAmountY = 1
+    if self.phase == 'opening' then
+        openAmountX = DIALOG_OPEN_SPEED * self.phaseTime
+        openAmountY = DIALOG_OPEN_SPEED * self.phaseTime
+    end
+
+    local openW = self.clientRect.w * openAmountX
+    local openH = self.clientRect.h * openAmountY
+    ---@type Rect
+    local clientRect = {
+        w = openW,
+        h = openH,
+        x = self.clientRect.x + (self.clientRect.w - openW) / 2,
+        y = self.clientRect.y + (self.clientRect.h - openH) / 2
+    }
+
+    -- middle
+    for x=0, clientRect.w-1, TILE_W do
+        for y=0, clientRect.h-1, TILE_H do
+            spr(self.tiles.center, clientRect.x + x, clientRect.y + y)
         end
     end
-    spr(self.tiles.nw, self.clientRect.x - TILE_W, self.clientRect.y - TILE_H)
-    spr(self.tiles.ne, self.clientRect.x + self.clientRect.w, self.clientRect.y - TILE_H)
-    spr(self.tiles.sw, self.clientRect.x - TILE_W, self.clientRect.y + self.clientRect.h)
-    spr(self.tiles.se, self.clientRect.x + self.clientRect.w, self.clientRect.y + self.clientRect.h)
-    
+
+    -- top and bottom
+    for x=0, clientRect.w-1, TILE_W do
+        spr(self.tiles.n, clientRect.x + x, clientRect.y - TILE_H, DialogBoxEdgeChroma)
+        spr(self.tiles.s, clientRect.x + x, clientRect.y + clientRect.h, DialogBoxEdgeChroma)
+    end
+
+    -- sides
+    for y=0, clientRect.h-1, TILE_H do
+        spr(self.tiles.w, clientRect.x - TILE_W, clientRect.y + y, DialogBoxEdgeChroma)
+        spr(self.tiles.e, clientRect.x + clientRect.w, clientRect.y + y, DialogBoxEdgeChroma)
+    end
+
+    spr(self.tiles.nw, clientRect.x - TILE_W, clientRect.y - TILE_H, DialogBoxEdgeChroma)
+    spr(self.tiles.ne, clientRect.x + clientRect.w, clientRect.y - TILE_H, DialogBoxEdgeChroma)
+    spr(self.tiles.sw, clientRect.x - TILE_W, clientRect.y + clientRect.h, DialogBoxEdgeChroma)
+    spr(self.tiles.se, clientRect.x + clientRect.w, clientRect.y + clientRect.h, DialogBoxEdgeChroma)
 end
 
 function DialogBox:tick()
-
+    if self.phase == 'opening' then
+        self.phaseTime = self.phaseTime + 1
+        if self.phaseTime >= DIALOG_OPEN_TIME then
+            self.phase = 'waiting'
+        end
+    end
 end
 
 MainMenuNineSquare = {
@@ -3210,6 +3251,7 @@ function TIC()
     Pager.tick()
     TickSong()
     TickPcm()
+    TickTheDialogBox()
     -- starvation impossible because we tick first
     -- the state runs on any frame the pager is drained
     -- if state enqueus, it doesn't run until the pages are switched
