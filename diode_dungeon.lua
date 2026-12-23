@@ -795,6 +795,8 @@ function PcmDiode()
     SetCurrentPcm(PcmSfxState.new(SFX_FOOTFALL_BUF))
 end
 
+---@alias DialogBoxPhase 'waiting'|'blooping'|'opening'|'closing'|'done'
+
 --- There can be one active dialog box.
 ---@class DialogBox
 ---@field bloopSound integer
@@ -810,13 +812,14 @@ end
 ---@field proceedPrompt string
 ---@field tiles NineSquare
 ---@field clientRect Rect
----@field phase 'waiting'|'blooping'|'opening'|'closing'
+---@field phase DialogBoxPhase
 ---@field phaseTime number
 DialogBox = {}
 
 -- Pixels per tick
 DIALOG_CLOSE_SPEED = 4
 DIALOG_OPEN_TIME = 15 -- ticks to fully open
+DIALOG_CLOSE_TIME = DIALOG_OPEN_TIME
 DIALOG_OPEN_SPEED = 1/DIALOG_OPEN_TIME -- amount to open per tick
 DIALOG_LINE_HEIGHT = TILE_H
 DIALOG_DEFAULT_COLOR = Pal.White
@@ -879,6 +882,9 @@ function DialogBox:draw()
     if self.phase == 'opening' then
         openAmountX = DIALOG_OPEN_SPEED * self.phaseTime
         openAmountY = DIALOG_OPEN_SPEED * self.phaseTime
+    elseif self.phase == 'closing' then
+        openAmountX = 1 - DIALOG_CLOSE_SPEED * self.phaseTime
+        openAmountY = 1 - DIALOG_CLOSE_SPEED * self.phaseTime
     end
 
     local openW = self.clientRect.w * openAmountX
@@ -922,50 +928,82 @@ function DialogBox:draw()
     end
 end
 
-function DialogBox:tick()
+---@param phase DialogBoxPhase
+function DialogBox:changePhase(phase)
+    self.phase = phase
+    self.phaseTime = 0
+    self.curChar = 1
+    self.curLine = 1
+end
+
+---@param skipOrNext boolean|nil
+function DialogBox:tick(skipOrNext)
+    skipOrNext = skipOrNext or false
     if self.phase == 'opening' then
         self.phaseTime = self.phaseTime + 1
         if self.phaseTime >= DIALOG_OPEN_TIME then
-            self.phase = 'blooping'
-            self.phaseTime = 0
+            self:changePhase('blooping')
+        end
+        return
+    end
+
+    if self.phase == 'closing' then
+        self.phaseTime = self.phaseTime + 1
+        if self.phaseTime >= DIALOG_CLOSE_TIME then
+            self.phase = 'done'
         end
         return
     end
 
     if self.phase == 'blooping' then
+        if skipOrNext then self.phaseTime = math.huge end
         if self.programPos > #self.program then
-            self.phase = 'waiting'
-            self.phaseTime = 0
+            self:changePhase('waiting')
+            return
         end
         local curInst = self.program[self.programPos]
         local curInstLine = curInst[self.curLine]
 
-
         if not curInstLine then
-            self.phase = 'waiting'
-            self.phaseTime = 0
+            self:changePhase('waiting')
             return
         end
 
         if not self.lines[self.curLine] then
             self.lines[self.curLine] = ''
         end
-        
-        local destLine = self.lines[self.curLine]
 
         self.phaseTime = self.phaseTime + 1
         while self.phaseTime > self.ticksPerChar do
+            -- TODO: fix bug where it crashes when skipping on multi lines
+            self.lines[self.curLine] = self.lines[self.curLine] .. curInstLine:sub(self.curChar,self.curChar)
             self.phaseTime = self.phaseTime - self.ticksPerChar
             self.curChar = self.curChar + 1
-            -- todo: bloop sfx or count chars
+            -- todo: bloop sfx or count chars but only if phaseTime is finite
             if self.curChar > #curInstLine then
                 self.curChar = 1
                 self.curLine = self.curLine + 1
             end
+            if self.curLine > #curInst then
+                self:changePhase('waiting')
+                break
+            end
         end
-        
+        return
+    end
+
+    if self.phase == 'waiting' and skipOrNext then
+        if self.programPos <= #self.program then
+            self.programPos = self.programPos + 1
+            self.lines = {}
+            self:changePhase('blooping')
+        else
+            self:changePhase('closing')
+        end
+        return
     end
 end
+
 
 MainMenuNineSquare = {
     nw = 196,
@@ -983,15 +1021,17 @@ TheDialogBox = nil
 TheDialogBox = DialogBox.new(
     FRIEND_BLOOP_SFX, FRIEND_BLOOP_LOW, FRIEND_BLOOP_HIGH,
     FRIEND_CHARS_PER_BLOOP, 2,
-    ">", MainMenuNineSquare, {x=25,y=25,w=100,h=100}
+    ">", MainMenuNineSquare, {x=25,y=25,w=100,h=100},
+    TEST_BLOOP_PROGRAM
 )
 
 function DrawTheDialogBox()
     if TheDialogBox then TheDialogBox:draw() end
 end
 
-function TickTheDialogBox()
-    if TheDialogBox then TheDialogBox:tick() end
+---@param skipOrNext boolean|nil
+function TickTheDialogBox(skipOrNext)
+    if TheDialogBox then TheDialogBox:tick(skipOrNext) end
 end
 
 ---Information needed to retrieve a room from the map
@@ -3309,7 +3349,7 @@ function TIC()
     Pager.tick()
     TickSong()
     TickPcm()
-    TickTheDialogBox()
+    TickTheDialogBox(btnp(Buttons.Right))
     -- starvation impossible because we tick first
     -- the state runs on any frame the pager is drained
     -- if state enqueus, it doesn't run until the pages are switched
