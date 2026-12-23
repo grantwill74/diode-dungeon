@@ -2622,9 +2622,11 @@ end
 function State_InGame:enter()
     math.randomseed(time())
     Pager.sync(PageMasks.Tiles | PageMasks.Sprites, INGAME_TILE_PAGE, false)
-    QueueSong(LevelBgms[math.random(1, #LevelBgms)])
-    -- QueueSong(Songs.Bgm4)
-    -- Pager.sync(PageMasks.Music, Songs.Bgm3.page, false)
+    if self.level.specialCategory == 'random' then
+        QueueSong(LevelBgms[math.random(1, #LevelBgms)])
+    else
+        QueueSong(self.level.bgm)
+    end
 end
 
 function State_InGame:ready()
