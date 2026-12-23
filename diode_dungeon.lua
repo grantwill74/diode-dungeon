@@ -962,9 +962,8 @@ function DialogBox:tick(skipOrNext)
             return
         end
         local curInst = self.program[self.programPos]
-        local curInstLine = curInst[self.curLine]
 
-        if not curInstLine then
+        if not curInst[self.curLine] then
             self:changePhase('waiting')
             return
         end
@@ -976,11 +975,12 @@ function DialogBox:tick(skipOrNext)
         self.phaseTime = self.phaseTime + 1
         while self.phaseTime > self.ticksPerChar do
             -- TODO: fix bug where it crashes when skipping on multi lines
-            self.lines[self.curLine] = self.lines[self.curLine] .. curInstLine:sub(self.curChar,self.curChar)
+            if not self.lines[self.curLine] then self.lines[self.curLine] = '' end
+            self.lines[self.curLine] = self.lines[self.curLine] .. curInst[self.curLine]:sub(self.curChar,self.curChar)
             self.phaseTime = self.phaseTime - self.ticksPerChar
             self.curChar = self.curChar + 1
             -- todo: bloop sfx or count chars but only if phaseTime is finite
-            if self.curChar > #curInstLine then
+            if self.curChar > #curInst[self.curLine] then
                 self.curChar = 1
                 self.curLine = self.curLine + 1
             end
@@ -993,7 +993,7 @@ function DialogBox:tick(skipOrNext)
     end
 
     if self.phase == 'waiting' and skipOrNext then
-        if self.programPos <= #self.program then
+        if self.programPos < #self.program then
             self.programPos = self.programPos + 1
             self.lines = {}
             self:changePhase('blooping')
