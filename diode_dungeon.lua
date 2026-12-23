@@ -799,7 +799,7 @@ end
 
 --- There can be one active dialog box.
 ---@class DialogBox
----@field bloopSound integer
+---@field bloopSound integer|nil
 ---@field bloopLo number
 ---@field bloopHi number
 ---@field charsPerBloop number
@@ -841,7 +841,7 @@ TEST_BLOOP_PROGRAM = {
     {"What do you think?"}
 }
 
----@param bloopSound integer
+---@param bloopSound integer|nil
 ---@param bloopLo number
 ---@param bloopHi number
 ---@param charsPerBloop number
@@ -983,8 +983,8 @@ function DialogBox:tick(skipOrNext)
             self.phaseTime = self.phaseTime - self.ticksPerChar
             self.curChar = self.curChar + 1
             -- todo: bloop sfx or count chars but only if phaseTime is finite
-            if self.charsSinceLastBloop >= self.charsPerBloop then
-                self.charsSinceLastBloop = 0
+            if self.bloopSound and self.charsSinceLastBloop >= self.charsPerBloop then
+                self.charsSinceLastBloop = self.charsSinceLastBloop - self.charsPerBloop
                 sfx(self.bloopSound, math.random(self.bloopLo, self.bloopHi), DIALOG_BLOOP_DUR)
             else
                 self.charsSinceLastBloop = self.charsSinceLastBloop + 1
