@@ -825,6 +825,9 @@ DIALOG_OPEN_SPEED = 1/DIALOG_OPEN_TIME -- amount to open per tick
 DIALOG_LINE_HEIGHT = TILE_H
 DIALOG_DEFAULT_COLOR = Pal.White
 DIALOG_BLOOP_DUR = 15
+DIALOG_PROMPT_ON_TIME = 30
+DIALOG_PROMPT_OFF_TIME = 30
+DIALOG_PROMPT_PHASE = DIALOG_PROMPT_ON_TIME + DIALOG_PROMPT_OFF_TIME
 
 FRIEND_BLOOP_SFX = 7
 FRIEND_BLOOP_LOW = 45 -- in note value (not frequency)
@@ -871,7 +874,6 @@ function DialogBox.new(
     self.program = program
     self.programPos = 1
     self.phase = 'opening'
-    -- self.phase = 'waiting'
     self.phaseTime = 0
     self.lines = {}
     return self
@@ -930,6 +932,16 @@ function DialogBox:draw()
     for i=1, #self.lines do
         print(self.lines[i], clientRect.x, clientRect.y + (i-1)*TILE_H, DIALOG_DEFAULT_COLOR)
     end
+
+    -- print the prompt at the bottom right corner if the box is waiting
+    if self.phase == 'waiting' then
+        local y = clientRect.y + clientRect.h - TILE_H
+        local x = clientRect.x + clientRect.w - TILE_W
+        local prompt = self.programPos == #self.program and 'X' or 'V'
+        if self.phaseTime % DIALOG_PROMPT_PHASE < DIALOG_PROMPT_ON_TIME then
+            print(prompt, x, y, DIALOG_DEFAULT_COLOR)
+        end
+    end
 end
 
 ---@param phase DialogBoxPhase
@@ -943,8 +955,9 @@ end
 ---@param skipOrNext boolean|nil
 function DialogBox:tick(skipOrNext)
     skipOrNext = skipOrNext or false
+    self.phaseTime = self.phaseTime + 1
+
     if self.phase == 'opening' then
-        self.phaseTime = self.phaseTime + 1
         if self.phaseTime >= DIALOG_OPEN_TIME then
             self:changePhase('blooping')
         end
@@ -952,7 +965,6 @@ function DialogBox:tick(skipOrNext)
     end
 
     if self.phase == 'closing' then
-        self.phaseTime = self.phaseTime + 1
         if self.phaseTime >= DIALOG_CLOSE_TIME then
             self.phase = 'done'
         end
@@ -976,7 +988,6 @@ function DialogBox:tick(skipOrNext)
             self.lines[self.curLine] = ''
         end
 
-        self.phaseTime = self.phaseTime + 1
         while self.phaseTime > self.ticksPerChar do
             if not self.lines[self.curLine] then self.lines[self.curLine] = '' end
             self.lines[self.curLine] = self.lines[self.curLine] .. curInst[self.curLine]:sub(self.curChar,self.curChar)
@@ -1002,6 +1013,7 @@ function DialogBox:tick(skipOrNext)
     end
 
     if self.phase == 'waiting' and skipOrNext then
+        self.phaseTime = self.phaseTime % DIALOG_PROMPT_PHASE
         if self.programPos < #self.program then
             self.programPos = self.programPos + 1
             self.lines = {}
@@ -2671,6 +2683,7 @@ function GetKeyboardMap(code)
 end
 
 CrouchButton = Buttons.X
+ConfirmButton = Buttons.A
 
 ---@type table<integer, [integer, integer]>
 ButtonDirs = {
