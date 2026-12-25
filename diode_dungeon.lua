@@ -2519,9 +2519,9 @@ DIALOG_HOW_TO_PLAY = {
         "To advance through these text boxes."
     },
     {
-        "Move with the arrow keys, directional buttons,",
-        "or tap/click on the screen edge ",
-        "corresponding to the direction you want to move."
+        "Move with the arrow keys, directional",
+        "buttons, or tap/click the screen edge ",
+        "at the direction you want to move."
     }
 }
 
@@ -2529,11 +2529,20 @@ DIALOG_HOW_TO_PLAY_2 = {
     {
         "You just turned on a diode!",
         "The goal is to turn them all on.",
+        "There are three in this room."
     },
     {
         "Once a diode is all-the-way on,",
         "don't step on it again: you'll regret it!",
         "(or do it and see what happens)"
+    }
+}
+
+DIALOG_HOW_TO_PLAY_3 = {
+    {
+        "Once you turn them all on,",
+        "the teleporter turns on!",
+        "Go into it to finish the room."
     }
 }
 
@@ -2626,7 +2635,7 @@ local DiffNames = {
     'Dire'
 }
 
-TUTORIAL_DIALOGRECT = {x = 0, y = 100, w = SCRN_W_px, h = 40}
+TUTORIAL_DIALOGRECT = {x = TILE_W, y = 92, w = SCRN_W_px - 2 * TILE_W, h = 32}
 
 ---@return AppState|nil
 function State_InGame:nextRoomOrFinishLevel()
@@ -2720,6 +2729,7 @@ end
 
 CrouchButton = Buttons.X
 ConfirmButton = Buttons.A
+
 
 ---@type table<integer, [integer, integer]>
 ButtonDirs = {
@@ -3130,7 +3140,13 @@ function State_InGame:checkCheat()
     end
 end
 
+
 function State_InGame:tick()
+    if TheDialogBox then
+        TickTheDialogBox((btnp() ~= 0) or MouseLeftJustPressed)
+        return
+    end
+
     local returnState = nil
 
     local cheat = self:checkCheat()
@@ -3299,6 +3315,8 @@ function State_InGame:draw()
             self.room.maxTouches
     end
     self:drawStatusBar(touchProp)
+
+    DrawTheDialogBox()
 end
 
 ---@class State_LevelComplete : AppState
@@ -3414,7 +3432,6 @@ function TIC()
     Pager.tick()
     TickSong()
     TickPcm()
-    TickTheDialogBox(btnp(Buttons.Right))
     -- starvation impossible because we tick first
     -- the state runs on any frame the pager is drained
     -- if state enqueus, it doesn't run until the pages are switched
