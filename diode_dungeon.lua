@@ -849,15 +849,13 @@ TEST_BLOOP_PROGRAM = {
 ---@param bloopHi number
 ---@param charsPerBloop number
 ---@param ticksPerChar number
----@param proceedPrompt string
 ---@param tiles NineSquare
 ---@param rect Rect
 ---@param program string[][]
 ---@return DialogBox
 function DialogBox.new(
     bloopSound, bloopLo, bloopHi, charsPerBloop,
-    ticksPerChar, proceedPrompt,
-    tiles, rect, program
+    ticksPerChar, tiles, rect, program
 )
     local self = setmetatable({}, {__index = DialogBox})
     self.bloopSound = bloopSound
@@ -868,7 +866,6 @@ function DialogBox.new(
     self.charsSinceLastBloop = 0
     self.curLine = 1
     self.curChar = 0
-    self.proceedPrompt = proceedPrompt
     self.tiles = tiles
     self.clientRect = rect
     self.program = program
@@ -1072,7 +1069,7 @@ end
 
 --- A level is a collection of rooms played in series
 ---@class Level
----@field specialCategory 'random'|nil
+---@field specialCategory 'random'|'how-to-play'|nil
 ---@field seed integer|string|nil
 ---@field name string
 ---@field rooms integer[]
@@ -1130,7 +1127,8 @@ Levels = {
     {
         name='How to Play',
         bgm=Songs.HowToPlay,
-        rooms = {#MapRooms - 3, #MapRooms - 2}
+        rooms = {#MapRooms - 3, #MapRooms - 2},
+        specialCategory='how-to-play'
     },
 
     {
@@ -2495,8 +2493,6 @@ function State_MainMenu:draw()
             SaveKeyDisplayMode()
         end
         DrawTextButton(b.rect, text, textColor, backColor, Pal.White)
-
-        DrawTheDialogBox()
     end
 end
 
@@ -2514,6 +2510,32 @@ Messages = {
     }
 }
 ---@alias Phase 'playing'|'dying'|'spawning'|'leaving'|'debrief'
+
+
+DIALOG_HOW_TO_PLAY = {
+    {
+        "Welcome to Diode Dungeon!",
+        "Tap the screen, or press any key/button",
+        "To advance through these text boxes."
+    },
+    {
+        "Move with the arrow keys, directional buttons,",
+        "or tap/click on the screen edge ",
+        "corresponding to the direction you want to move."
+    }
+}
+
+DIALOG_HOW_TO_PLAY_2 = {
+    {
+        "You just turned on a diode!",
+        "The goal is to turn them all on.",
+    },
+    {
+        "Once a diode is all-the-way on,",
+        "don't step on it again: you'll regret it!",
+        "(or do it and see what happens)"
+    }
+}
 
 ---@class State_InGame : AppState
 ---@field room Room
@@ -2604,6 +2626,8 @@ local DiffNames = {
     'Dire'
 }
 
+TUTORIAL_DIALOGRECT = {x = 0, y = 100, w = SCRN_W_px, h = 40}
+
 ---@return AppState|nil
 function State_InGame:nextRoomOrFinishLevel()
     self.touchCount = self.touchCount +
@@ -2653,6 +2677,18 @@ function State_InGame:enter()
         QueueSong(LevelBgms[math.random(1, #LevelBgms)])
     else
         QueueSong(self.level.bgm)
+    end
+
+    if self.level.specialCategory == 'how-to-play' then
+        TheDialogBox = DialogBox.new(
+            FRIEND_BLOOP_SFX,
+            FRIEND_BLOOP_LOW,
+            FRIEND_BLOOP_HIGH,
+            FRIEND_CHARS_PER_BLOOP,
+            1, MenuNineSquare,
+            TUTORIAL_DIALOGRECT,
+            DIALOG_HOW_TO_PLAY
+        )
     end
 end
 
