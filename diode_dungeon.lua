@@ -1110,6 +1110,10 @@ MapRooms = {
 
 ---@type integer
 RandomMapIndex = #MapRooms
+
+---@type integer
+TreasureRoomIndex = RandomMapIndex - 1
+
 ---@type Level[]
 Levels = {
     {
@@ -2582,7 +2586,7 @@ DIALOG_HOW_TO_PLAY_4 = {
 }
 
 ---@class HowToPlayState
----@field step 'entering'|'entered'|'first-touch'|'first-clear'|'level-2'|'treasure'|'finished'
+---@field step 'entering'|'entered'|'first-touch'|'first-clear'|'level-2'|'done'|'finished2'
 ---@field ouch boolean
 
 ---@class State_InGame : AppState
@@ -2637,8 +2641,6 @@ function State_InGame.new(level)
     self.touchCount = 0
     self.howToPlay = nil
     self.phase = 'playing'
-    -- self.friend:playAnim(Anims.walkN)
-    -- self:resetRoom()
 
     if self.level.specialCategory == 'how-to-play' then
         self.howToPlay = {step = 'entering', ouch = false}
@@ -2651,6 +2653,7 @@ function State_InGame.new(level)
     return self
 end
 
+-- TODO: fix this to load the treasure room at end
 function State_InGame:resetRoom()
     self.room = LoadMapRoom(self.level.rooms[self.roomNo])
     local tlx, tly = ScreenCoords(0, 0)
@@ -2686,17 +2689,17 @@ TUTORIAL_DIALOGRECT = {x = TILE_W, y = 92, w = SCRN_W_px - 2 * TILE_W, h = 32}
 function State_InGame:nextRoomOrFinishLevel()
     self.touchCount = self.touchCount +
         (self.room and (self.room.maxTouches - self.room.touchesLeft) or 0)
-    self.roomNo = self.roomNo + 1
-    self.roomTime = 0
+        self.roomTime = 0
+        self.roomNo = self.roomNo + 1
 
-    if self.roomNo > #self.level.rooms then
-        return State_LevelComplete.new(
-            self.level.name,
-            self.levelTime,
-            self.touchCount,
-            self.levelRestarts
-        )
-    end
+        if self.roomNo > #self.level.rooms then
+            return State_LevelComplete.new(
+                self.level.name,
+                self.levelTime,
+                self.touchCount,
+                self.levelRestarts
+            )
+        end
 
     -- self.phase = 'playing'
     -- self.room = LoadMapRoom(self.level.rooms[self.roomNo])
@@ -2797,16 +2800,14 @@ function State_InGame:tickHowToPlay()
     -- allow the room 2 dialog to show again if needed,
     -- also allows cheating past the first room for debugging
     if self.roomNo == 2 and tile ~= TileType.Start and self.phase == 'playing' then
-        trace("resetting step")
         self.howToPlay.step = 'first-clear'
     end
 
     --trace(self.howToPlay.step)
     --trace(ToS({tile = tile, c = c, r = r}))
-    if self.howToPlay.step == 'first-clear' and self.roomNo == 2 and
+    if self.howToPlay.step ~= 'finished2' and self.roomNo == 2 and
         tile == TileType.Start
     then
-        trace("BOOOP")
         TheDialogBox = DialogBox.new(
             FRIEND_BLOOP_SFX,
             FRIEND_BLOOP_LOW,
@@ -2816,7 +2817,7 @@ function State_InGame:tickHowToPlay()
             TUTORIAL_DIALOGRECT,
             DIALOG_HOW_TO_PLAY_4
         )
-        self.howToPlay.step = 'finished'
+        self.howToPlay.step = 'finished2'
         return
     end
 
