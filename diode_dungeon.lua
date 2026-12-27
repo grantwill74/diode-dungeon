@@ -2540,11 +2540,28 @@ DIALOG_HOW_TO_PLAY_2 = {
 
 DIALOG_HOW_TO_PLAY_3 = {
     {
-        "Once you turn them all on,",
+        "Once you activate all the diodes,",
         "the teleporter turns on!",
         "Go into it to finish the room."
     }
 }
+
+DIALOG_HOW_TO_PLAY_OUCH = {
+    {
+        "Ouch! You just stepped on a",
+        "bright diode! Now the level",
+        "Has reset and my antennae won't lay down!"
+    },
+    {
+        "Try to avoid doing that from now on!",
+        "Of course, sometimes you might have",
+        "no choice but to restart..."
+    }
+}
+
+---@class HowToPlayState
+---@field step 'entering'|'entered'|'first-touch'|'first-clear'|'level-2'|'treasure'|'finished'
+---@field ouch boolean
 
 ---@class State_InGame : AppState
 ---@field room Room
@@ -2565,6 +2582,7 @@ DIALOG_HOW_TO_PLAY_3 = {
 ---@field levelRestarts integer
 ---@field roomRestarts integer
 ---@field touchCount integer
+---@field howToPlay HowToPlayState|nil
 State_InGame = setmetatable({}, {__index = AppState})
 
 STATUS_H = TILE_H
@@ -2595,10 +2613,15 @@ function State_InGame.new(level)
     self.levelRestarts = 0
     self.roomRestarts = 0
     self.touchCount = 0
-
+    self.howToPlay = nil
     self.phase = 'playing'
     -- self.friend:playAnim(Anims.walkN)
     -- self:resetRoom()
+
+    if self.level.specialCategory == 'how-to-play' then
+        self.howToPlay = {step = 'entering', ouch = false}
+    end
+
     self:nextRoomOrFinishLevel()
     self:startSpawning()
     self:nowEntering()
@@ -2687,8 +2710,12 @@ function State_InGame:enter()
     else
         QueueSong(self.level.bgm)
     end
+end
 
-    if self.level.specialCategory == 'how-to-play' then
+function State_InGame:tickHowToPlay()
+    if self.phase == 'spawning' then return end
+    if not self.howToPlay or self.howToPlay.step == 'finished' then return end
+    if self.howToPlay.step == 'entering' then
         TheDialogBox = DialogBox.new(
             FRIEND_BLOOP_SFX,
             FRIEND_BLOOP_LOW,
@@ -2698,6 +2725,51 @@ function State_InGame:enter()
             TUTORIAL_DIALOGRECT,
             DIALOG_HOW_TO_PLAY
         )
+        self.howToPlay.step = 'entered'
+        return
+    end
+
+    if self.phase == 'dying' and self.phaseTime == DIE_TIME and not self.howToPlay.ouch then
+        self.howToPlay.ouch = true
+        TheDialogBox = DialogBox.new(
+            FRIEND_BLOOP_SFX,
+            FRIEND_BLOOP_LOW,
+            FRIEND_BLOOP_HIGH,
+            FRIEND_CHARS_PER_BLOOP,
+            1, MenuNineSquare,
+            TUTORIAL_DIALOGRECT,
+            DIALOG_HOW_TO_PLAY_OUCH
+        )
+        return
+    end
+
+    local c, r = self.friend.col, self.friend.row
+    local tile = self.room:tileType(c, r)
+    if tile == TileType.DiodeOn and self.howToPlay.step == 'entered' then
+        self.howToPlay.step = 'first-touch'
+        TheDialogBox = DialogBox.new(
+            FRIEND_BLOOP_SFX,
+            FRIEND_BLOOP_LOW,
+            FRIEND_BLOOP_HIGH,
+            FRIEND_CHARS_PER_BLOOP,
+            1, MenuNineSquare,
+            TUTORIAL_DIALOGRECT,
+            DIALOG_HOW_TO_PLAY_2
+        )
+    end
+
+    if self.howToPlay.step == 'first-touch' and self.room.touchesLeft == 0 then
+        TheDialogBox = DialogBox.new(
+            FRIEND_BLOOP_SFX,
+            FRIEND_BLOOP_LOW,
+            FRIEND_BLOOP_HIGH,
+            FRIEND_CHARS_PER_BLOOP,
+            1, MenuNineSquare,
+            TUTORIAL_DIALOGRECT,
+            DIALOG_HOW_TO_PLAY_3
+        )
+        self.howToPlay.step = 'first-clear'
+        return
     end
 end
 
@@ -3145,6 +3217,10 @@ function State_InGame:tick()
     if TheDialogBox then
         TickTheDialogBox((btnp() ~= 0) or MouseLeftJustPressed)
         return
+    end
+
+    if self.howToPlay then
+        self:tickHowToPlay()
     end
 
     local returnState = nil
