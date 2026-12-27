@@ -2550,12 +2550,34 @@ DIALOG_HOW_TO_PLAY_OUCH = {
     {
         "Ouch! You just stepped on a",
         "bright diode! Now the level",
-        "Has reset and my antennae won't lay down!"
+        "Has reset and my antennae are twitching!"
     },
     {
         "Try to avoid doing that from now on!",
         "Of course, sometimes you might have",
         "no choice but to restart..."
+    }
+}
+
+-- room 2
+DIALOG_HOW_TO_PLAY_4 = {
+    {
+        "Some diodes require more than one",
+        "touch to be fully activated."
+    },
+    {
+        "The number of dots on the diode is",
+        "the number of extra touches it needs."
+    },
+    {
+        "Don't worry! It's safe to step on a",
+        "diode, as long as it's not fully",
+        "bright!"
+    },
+    {
+        "As before, light up all the diodes",
+        "to their maximum brightness to finish",
+        "the room!"
     }
 }
 
@@ -2771,6 +2793,33 @@ function State_InGame:tickHowToPlay()
         self.howToPlay.step = 'first-clear'
         return
     end
+
+    -- allow the room 2 dialog to show again if needed,
+    -- also allows cheating past the first room for debugging
+    if self.roomNo == 2 and tile ~= TileType.Start and self.phase == 'playing' then
+        trace("resetting step")
+        self.howToPlay.step = 'first-clear'
+    end
+
+    --trace(self.howToPlay.step)
+    --trace(ToS({tile = tile, c = c, r = r}))
+    if self.howToPlay.step == 'first-clear' and self.roomNo == 2 and
+        tile == TileType.Start
+    then
+        trace("BOOOP")
+        TheDialogBox = DialogBox.new(
+            FRIEND_BLOOP_SFX,
+            FRIEND_BLOOP_LOW,
+            FRIEND_BLOOP_HIGH,
+            FRIEND_CHARS_PER_BLOOP,
+            1, MenuNineSquare,
+            TUTORIAL_DIALOGRECT,
+            DIALOG_HOW_TO_PLAY_4
+        )
+        self.howToPlay.step = 'finished'
+        return
+    end
+
 end
 
 function State_InGame:ready()
