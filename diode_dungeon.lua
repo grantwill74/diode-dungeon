@@ -470,7 +470,9 @@ function Room.fromMap(name, x, y, w, h)
     end
 
     Inv(room.startCol > 0 and room.startRow > 0, 'room: no starting tile')
-    Inv(room.exitCol > 0 and room.exitRow > 0, 'room: no exit tile')
+    Inv(name == MapRooms[TreasureRoomIndex].name or
+        (room.exitCol > 0 and room.exitRow > 0),
+        'room: no exit tile')
 
     return room
 end
@@ -1095,7 +1097,7 @@ MapRooms = {
     {name='Basic Movement', pageNo=0, x=210, y=0, w=15, h=13},
     {name='Extra Dots', pageNo=0, x=225, y=2, w=11, h=3},
 
-    {name='Treasure', pageNo=0, x=225, y=5, w=11, h=12},
+    {name='Treasure Room', pageNo=0, x=225, y=5, w=11, h=12},
 
     -- the random room is stored in the bottom right corner of the map
     {
@@ -2585,6 +2587,15 @@ DIALOG_HOW_TO_PLAY_4 = {
     }
 }
 
+-- treasure room
+DIALOG_HOW_TO_PLAY_TREASURE = {
+    {
+        "This is the treasure room!",
+        "It has a precious RAM module.",
+        "Take it as your just reward!"
+    }
+}
+
 ---@class HowToPlayState
 ---@field step 'entering'|'entered'|'first-touch'|'first-clear'|'level-2'|'done'|'finished2'
 ---@field ouch boolean
@@ -2653,9 +2664,8 @@ function State_InGame.new(level)
     return self
 end
 
--- TODO: fix this to load the treasure room at end
 function State_InGame:resetRoom()
-    self.room = LoadMapRoom(self.level.rooms[self.roomNo])
+    self.room = LoadMapRoom(self:curRoomNo())
     local tlx, tly = ScreenCoords(0, 0)
     self.room:render(tlx, tly)
     self.friend = Entity.new(self.room.startCol, self.room.startRow, 1)
@@ -2685,14 +2695,23 @@ local DiffNames = {
 
 TUTORIAL_DIALOGRECT = {x = TILE_W, y = 92, w = SCRN_W_px - 2 * TILE_W, h = 32}
 
+function State_InGame:curRoomNo()
+    local absoluteRoomNo
+    if self.roomNo > #self.level.rooms then
+        absoluteRoomNo = TreasureRoomIndex
+    else
+        absoluteRoomNo = self.level.rooms[self.roomNo]
+    end
+    return absoluteRoomNo
+end
+
 ---@return AppState|nil
 function State_InGame:nextRoomOrFinishLevel()
     self.touchCount = self.touchCount +
         (self.room and (self.room.maxTouches - self.room.touchesLeft) or 0)
         self.roomTime = 0
-        self.roomNo = self.roomNo + 1
 
-        if self.roomNo > #self.level.rooms then
+        if self:curRoomNo() == TreasureRoomIndex then
             return State_LevelComplete.new(
                 self.level.name,
                 self.levelTime,
@@ -2700,9 +2719,8 @@ function State_InGame:nextRoomOrFinishLevel()
                 self.levelRestarts
             )
         end
+        self.roomNo = self.roomNo + 1
 
-    -- self.phase = 'playing'
-    -- self.room = LoadMapRoom(self.level.rooms[self.roomNo])
     local levelCatagory = self.level.specialCategory
     if levelCatagory and levelCatagory == 'random' then
         Inv(type(self.level.seed) == 'number', "seed must be number for now")
@@ -2720,7 +2738,7 @@ end
 
 ---@return nil
 function State_InGame:nowEntering()
-    local curRoom = self.level.rooms[self.roomNo]
+    local curRoom = self:curRoomNo()
     self.message = {
         text=Text.new('Now entering ' .. MapRooms[curRoom].name),
         timeLeft=120, color=Pal.White
@@ -2821,6 +2839,22 @@ function State_InGame:tickHowToPlay()
         return
     end
 
+    if self:curRoomNo() == TreasureRoomIndex and
+        tile == TileType.Start and
+        self.howToPlay.step ~= 'done'
+    then
+        TheDialogBox = DialogBox.new(
+            FRIEND_BLOOP_SFX,
+            FRIEND_BLOOP_LOW,
+            FRIEND_BLOOP_HIGH,
+            FRIEND_CHARS_PER_BLOOP,
+            1, MenuNineSquare,
+            TUTORIAL_DIALOGRECT,
+            DIALOG_HOW_TO_PLAY_TREASURE
+        )
+        self.howToPlay.step = 'done'
+        return
+    end
 end
 
 function State_InGame:ready()
@@ -3023,11 +3057,6 @@ function State_InGame:getInputDir()
     return colDir, rowDir
 end
 
--- this feature is honestly kind of annoying
--- but so is not having it.
-SLIDE_CANCEL_DUR = 2 * MOVE_SLIDE_DUR / 3
-
-
 function MouseInRegion(x, y, w, h)
     return
         MouseX >= x and MouseX <= x + w and
@@ -3109,7 +3138,8 @@ function State_InGame:tickPlaying()
             PcmDiode()
             -- sfx(Sfx.DiodeOn, 'C-3', 60, SfxChannel, 4)
         end
-        local teleporterEligible = self.room.touchesLeft <= 0
+        local noTouches = self.room.maxTouches <= 0
+        local teleporterEligible = self.room.touchesLeft <= 0 and not noTouches
 
         if deadly then
             self:startDying()
@@ -3339,6 +3369,8 @@ function State_InGame:drawStatusBar(percentFull)
         local msgX = TELEPORT_POWER_BAR_X + (TELEPORT_POWER_BAR_WIDTH - self.message.text.w)/2
         print(self.message.text.text,
             msgX, TELEPORT_POWER_BAR_Y, self.message.color)
+    elseif self:curRoomNo() == TreasureRoomIndex then
+        -- don't show anything
     else
         rect(
             TELEPORT_POWER_BAR_X,
