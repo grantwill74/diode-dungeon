@@ -1885,6 +1885,31 @@ Anims = {
             }
         },
         5
+    ),
+    treasureHold = Anim.new(
+        'treasureHold',
+        {
+            head = {
+                sprId = 453,
+                offx = 0,
+                offy = 16,
+                chroma = 0
+            },
+            body = {
+                sprId = 469,
+                offx = 0,
+                offy = 8,
+                chroma = 0,
+            },
+            ears = {
+                sprId = 368,
+                offx = 0,
+                offy = 23,
+                chroma = 0,
+            },
+        },
+        {{}},
+        5
     )
 }
 
@@ -3207,6 +3232,7 @@ end
 
 SPAWN_TIME = 30
 LEAVE_TIME = 60
+BRANDISH_TIME = 120
 
 function State_InGame:startPlaying()
     self:resetRoom()
@@ -3229,6 +3255,12 @@ function State_InGame:tickLeaving()
 
     if self.phaseTime >= LEAVE_TIME then
         self:startDebrief()
+    end
+end
+
+function State_InGame:tickBrandishing()
+    if self.phaseTime >= BRANDISH_TIME then
+        self:startLeaving()
     end
 end
 
@@ -3321,6 +3353,8 @@ function State_InGame:tick()
 
     if self.phase == 'playing' then
         self:tickPlaying()
+    elseif self.phase == 'brandishing' then
+        self:tickBrandishing()
     elseif self.phase == 'dying' then
         self:tickDying()
     elseif self.phase == 'spawning' then
@@ -3429,11 +3463,20 @@ function State_InGame:drawDebrief()
     print('Press any key or click/tap anywhere...', x, y, Pal.White, false, 1, true)
 end
 
+FRIEND_TREASURE_HOLD_OFFSET = -16
+
 function State_InGame:drawTreasure()
     if not self.room.treasurePos then return end
+    if self.friend.anim and self.friend.anim.anim.name == 'treasureHold' then
+        local offx = self.sx + (self.friend.col - 1) * TILE_W
+        local offy = self.sy + (self.friend.row - 1) * TILE_H + FRIEND_TREASURE_HOLD_OFFSET
+        spr(INGAME_SPR_RAM, offx, offy, Pal.Black)
+    end
+
     local col, row = table.unpack(self.room.treasurePos)
     local offx = self.sx + (col - 1) * TILE_W
     local offy = self.sy + (row - 1) * TILE_H
+
     spr(INGAME_SPR_RAM, offx, offy, Pal.Black)
 end
 
@@ -3441,12 +3484,12 @@ function State_InGame:draw()
     local tlx, tly = self.room.tlx, self.room.tly
     local sx, sy = self.sx, self.sy
     map(tlx, tly, self.room.w, self.room.h, sx, sy)
-    
+
     if self.phase == 'debrief' then
         self:drawDebrief()
         return
     end
-    
+
     if  self.phase == 'dying' and self.phaseTime % DYING_PAL_SWAP_PHASE == 0 or
     self.phase == 'spawning' and self.phaseTime % SPAWNING_PAL_SWAP_PHASE == 0
     then
@@ -3454,11 +3497,11 @@ function State_InGame:draw()
             PalMapPoke(i, PAL_MAP_SHOCKING[i])
         end
     end
-    
+
     if self.phase == 'leaving' then
         self.teleporterWarp:draw(sx, sy)
     end
-    
+
     if self.phase == 'spawning' or self.phase == 'leaving' then
         local spawnOffY = 0
         for _, frame in pairs(self.friend.anim.anim.bases) do
@@ -3940,10 +3983,12 @@ end
 -- 193:0060000000000000000060000000600006000000060000600000006000060000
 -- 194:0000600000006000060000000600006000000060000600000006000000000000
 -- 195:0600000006000060000000600006000000060000000000000000600006006000
+-- 197:00000000ddddddddeeeeeeeeff9cc9ffff9cc9ffffccccffffcc99ffefeeeefe
 -- 208:0000006000060000000600000000000000006000060060000600000000000060
 -- 209:0006000000000000000060000600600006000000000000600000006000600000
 -- 210:0000600006006000060000000000006000000060006000000060000000000000
 -- 211:0600000000000060000000600060000000600000000000000000600000006000
+-- 213:0feaaef000eaae0000edde0000e00e000ee00ee00ee00ee00ff00ff00ff00ff0
 -- </SPRITES>
 
 -- <SPRITES1>
