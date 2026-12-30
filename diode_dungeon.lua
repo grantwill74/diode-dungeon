@@ -2547,7 +2547,7 @@ Messages = {
         timeLeft=60, color=Pal.Yellow
     }
 }
----@alias Phase 'playing'|'dying'|'spawning'|'leaving'|'debrief'
+---@alias Phase 'playing'|'dying'|'spawning'|'leaving'|'debrief'|'brandishing'
 
 
 DIALOG_HOW_TO_PLAY = {
@@ -3201,6 +3201,12 @@ function State_InGame:tickPlaying()
         end
     end
 
+    if self.room:tileType(self.friend.col, self.friend.row) == TileType.FloorRam and
+        self.phase ~= 'brandishing'
+    then
+        self:startBrandishing()
+    end
+
     if self.teleporterActiveTime then 
         self.teleporterActiveTime = (self.teleporterActiveTime + 1) % TELEPORTER_ACTIVE_PHASE
         local exitWorldCol, exitWorldRow = self.room:roomCoordsToWorld(self.room.exitCol, self.room.exitRow)
@@ -3262,6 +3268,11 @@ function State_InGame:tickBrandishing()
     if self.phaseTime >= BRANDISH_TIME then
         self:startLeaving()
     end
+end
+
+function State_InGame:startBrandishing()
+    self.phase = 'brandishing'
+    self.phaseTime = 0
 end
 
 ---@return AppState|nil
