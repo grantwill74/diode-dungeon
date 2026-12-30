@@ -349,6 +349,7 @@ end
 ---@field startRow integer
 ---@field exitCol integer
 ---@field exitRow integer
+---@field treasurePos [integer, integer]|nil
 Room = {}
 
 ROOM_MAX_WIDTH = SCRN_W_tl
@@ -465,6 +466,9 @@ function Room.fromMap(name, x, y, w, h)
             if tileType == TileType.Exit then
                 room.exitCol = col
                 room.exitRow = row
+            end
+            if tileType == TileType.FloorRam then
+                room.treasurePos = {col, row}
             end
             room.touchesLeft = room.touchesLeft + TileNTouches(tileType)
             room.nDiodes = room.nDiodes + (TileIsDiode(tileType) and 1 or 0)
@@ -3426,38 +3430,35 @@ function State_InGame:drawDebrief()
 end
 
 function State_InGame:drawTreasure()
-    for row=0, self.room.h-1 do
-        for col=0, self.room.w-1 do
-            if self.room:tileInfo(col, row) == TileType.FloorRam then
-                spr(162, col*TILE_W, row*TILE_H)
-            end
-        end
-    end
+    if not self.room.treasurePos then return end
+    local col, row = table.unpack(self.room.treasurePos)
+    local offx = self.sx + (col - 1) * TILE_W
+    local offy = self.sy + (row - 1) * TILE_H
+    spr(INGAME_SPR_RAM, offx, offy, Pal.Black)
 end
--- TODO: Finish
 
 function State_InGame:draw()
     local tlx, tly = self.room.tlx, self.room.tly
     local sx, sy = self.sx, self.sy
     map(tlx, tly, self.room.w, self.room.h, sx, sy)
-
+    
     if self.phase == 'debrief' then
         self:drawDebrief()
         return
     end
-
+    
     if  self.phase == 'dying' and self.phaseTime % DYING_PAL_SWAP_PHASE == 0 or
-        self.phase == 'spawning' and self.phaseTime % SPAWNING_PAL_SWAP_PHASE == 0
+    self.phase == 'spawning' and self.phaseTime % SPAWNING_PAL_SWAP_PHASE == 0
     then
         for i=0, 15 do
             PalMapPoke(i, PAL_MAP_SHOCKING[i])
         end
     end
-
+    
     if self.phase == 'leaving' then
         self.teleporterWarp:draw(sx, sy)
     end
-
+    
     if self.phase == 'spawning' or self.phase == 'leaving' then
         local spawnOffY = 0
         for _, frame in pairs(self.friend.anim.anim.bases) do
@@ -3475,6 +3476,7 @@ function State_InGame:draw()
 
     self.friend:draw(sx, sy)
 
+
     if self.phase == 'spawning' or self.phase == 'leaving' then
         clip()
     end
@@ -3483,16 +3485,19 @@ function State_InGame:draw()
         PalMapPoke(i, PAL_MAP_IDENTITY[i])
     end
 
+    self:drawTreasure()
+
     local touchProp = 1
     if self.room.maxTouches > 0 then
         touchProp = (self.room.maxTouches - self.room.touchesLeft) /
-            self.room.maxTouches
+        self.room.maxTouches
     end
     self:drawStatusBar(touchProp)
 
     if self:curRoomNo() == TreasureRoomIndex then
         self:drawTreasure()
     end
+
 
     DrawTheDialogBox()
 end
