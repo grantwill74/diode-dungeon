@@ -1416,6 +1416,7 @@ Sfx = {
     TeleporterActive = 52,
     Spawn = 53,
     Leave = 54,
+    Brandish = 54,
     Crouch = 55,
 }
 
@@ -2764,6 +2765,10 @@ function State_InGame:nextRoomOrFinishLevel()
         room.name = self.level.seed .. ": " .. DiffNames[self.roomNo]
     end
 
+    if self:curRoomNo() == TreasureRoomIndex then
+        QueueSong(Songs.Treasure)
+    end
+
     self:resetRoom()
     self:startSpawning()
     self:nowEntering()
@@ -3256,11 +3261,14 @@ function State_InGame:tickSpawning()
     end
 end
 
+---@return AppState|nil
 function State_InGame:tickLeaving()
     self.teleporterWarp:tick()
 
-    if self.phaseTime >= LEAVE_TIME then
+    if self.phaseTime >= LEAVE_TIME and self:curRoomNo() ~= TreasureRoomIndex then
         self:startDebrief()
+    else
+        return self:nextRoomOrFinishLevel()
     end
 end
 
@@ -3273,6 +3281,7 @@ end
 function State_InGame:startBrandishing()
     self.phase = 'brandishing'
     self.phaseTime = 0
+    sfx(Sfx.Brandish, 'C-5', BRANDISH_TIME, SfxChannel)
 end
 
 ---@return AppState|nil
@@ -3371,7 +3380,7 @@ function State_InGame:tick()
     elseif self.phase == 'spawning' then
         self:tickSpawning()
     elseif self.phase == 'leaving' then
-        self:tickLeaving()
+        returnState = self:tickLeaving()
     elseif self.phase == 'debrief' then
         returnState = self:tickDebrief()
     else
