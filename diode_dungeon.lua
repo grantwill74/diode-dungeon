@@ -1887,8 +1887,8 @@ Anims = {
         },
         5
     ),
-    treasureHold = Anim.new(
-        'treasureHold',
+    brandish = Anim.new(
+        'brandish',
         {
             head = {
                 sprId = 453,
@@ -2706,7 +2706,12 @@ function State_InGame:resetRoom()
     self.friend = Entity.new(self.room.startCol, self.room.startRow, 1)
     self.phaseTime = 0
     self.teleporterActiveTime = nil
-    self.teleporterWarp = Entity.new(self.room.exitCol, self.room.exitRow, 1)
+    if self.room.treasurePos then
+        local treasureCol, treasureRow = table.unpack(self.room.treasurePos)
+        self.teleporterWarp = Entity.new(treasureCol, treasureRow, 1)
+    else
+        self.teleporterWarp = Entity.new(self.room.exitCol, self.room.exitRow, 1)
+    end
 
     local roomPixW = self.room.w * TILE_W
     local roomPixH = self.room.h * TILE_H
@@ -2860,8 +2865,6 @@ function State_InGame:tickHowToPlay()
         self.howToPlay.step = 'first-clear'
     end
 
-    --trace(self.howToPlay.step)
-    --trace(ToS({tile = tile, c = c, r = r}))
     if self.howToPlay.step ~= 'finished2' and self.roomNo == 2 and
         tile == TileType.Start
     then
@@ -2976,6 +2979,7 @@ function State_InGame:startLeaving()
     self.phase = 'leaving'
     self.phaseTime = 0
     self.friend:playAnim(Anims.idleS)
+    self.teleporterWarp:playAnim(Anims.leaveWarp)
     self.levelRestarts = self.levelRestarts + self.roomRestarts
 end
 
@@ -3199,7 +3203,6 @@ function State_InGame:tickPlaying()
             sfx(Sfx.TeleporterActive, 'C-5', 120, SfxChannel, SFX_MAX_VOL)
             self.teleporterActiveTime = 0
             self.room:makeTilesSafe()
-            self.teleporterWarp:playAnim(Anims.leaveWarp)
         elseif self.teleporterActiveTime and newTile == TileType.Exit then
             sfx(Sfx.Leave, 'C-5', 120, SfxChannel, SFX_MAX_VOL)
             self:startLeaving()
@@ -3265,15 +3268,18 @@ end
 function State_InGame:tickLeaving()
     self.teleporterWarp:tick()
 
-    if self.phaseTime >= LEAVE_TIME and self:curRoomNo() ~= TreasureRoomIndex then
-        self:startDebrief()
-    else
-        return self:nextRoomOrFinishLevel()
+    if self.phaseTime >= LEAVE_TIME then
+        if self:curRoomNo() ~= TreasureRoomIndex then
+            self:startDebrief()
+        else
+            return self:nextRoomOrFinishLevel()
+        end
     end
 end
 
 function State_InGame:tickBrandishing()
     if self.phaseTime >= BRANDISH_TIME then
+        sfx(Sfx.Leave, 'C-6', 120, SfxChannel, SFX_MAX_VOL)
         self:startLeaving()
     end
 end
@@ -3281,7 +3287,13 @@ end
 function State_InGame:startBrandishing()
     self.phase = 'brandishing'
     self.phaseTime = 0
+    self.friend:playAnim(Anims.brandish)
     sfx(Sfx.Brandish, 'C-5', BRANDISH_TIME, SfxChannel)
+
+    if not self.room.treasurePos then return end
+
+    local ramCol, ramRow = table.unpack(self.room.treasurePos)
+    self.room:setCell(ramCol, ramRow, TileType.Floor)
 end
 
 ---@return AppState|nil
@@ -3487,10 +3499,13 @@ FRIEND_TREASURE_HOLD_OFFSET = -16
 
 function State_InGame:drawTreasure()
     if not self.room.treasurePos then return end
-    if self.friend.anim and self.friend.anim.anim.name == 'treasureHold' then
+    if self.phase == 'leaving' then return end
+
+    if self.friend.anim and self.friend.anim.anim.name == 'brandish' then
         local offx = self.sx + (self.friend.col - 1) * TILE_W
         local offy = self.sy + (self.friend.row - 1) * TILE_H + FRIEND_TREASURE_HOLD_OFFSET
         spr(INGAME_SPR_RAM, offx, offy, Pal.Black)
+        return
     end
 
     local col, row = table.unpack(self.room.treasurePos)
