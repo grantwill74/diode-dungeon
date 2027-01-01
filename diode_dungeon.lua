@@ -2140,9 +2140,57 @@ function DrawTextButton(brect, text, textColor, backColor, borderColor)
 end
 
 ---@alias TextButton {text: string, rect: Rect}
----@class Menu
----@field buttons TextButton[]
-Menu = {}
+
+INTRO_TEXT_PROGRAMS = {
+    {
+        {
+            "Long ago, there was a powerful",
+            "computer wizard, who created",
+            "chips for the highest bidder."
+        },
+        {
+            "He did not care if his creations",
+            "were used for good or ill.",
+            "He made many enemies in the land."
+        },
+    },
+    {
+        {
+            "Worshipped and reviled, the Wizard left",
+            "a fortune of RAM in a mausoleum with his",
+            "remains, in case he could return..."
+        },
+        {
+            "But he was forgotten, and time moved on.",
+            "Only the devious traps he left behind",
+            "survived."
+        }
+    },
+    {
+        {
+            "One day, a clever archeologist learned",
+            "of the wizard, his history, the",
+            "mausoleum in the desert..."
+        },
+        {
+            "...and the dynastic fortune of RAM",
+            "modules, locked away behind traps."
+        }
+    },
+    {
+        {
+            "One day, he sets out alone, seeking",
+            "fortune in the buried tomb..."
+        }
+    }
+}
+
+
+---@class State_Intro : AppState
+---@field phase integer
+State_Intro = setmetatable({}, {__index = AppState})
+
+
 
 
 ---@alias MainMenuPhase 'title'|'campaign'
@@ -3985,6 +4033,16 @@ end
 -- 243:fffffe00fffffeeefffffe99fffffe88fffffe88fffffe8800000e88eeeeee00
 -- </TILES1>
 
+-- <TILES2>
+-- 049:00000000000000000000000000000000000000ee00000e0000000e0000000e00
+-- 050:000000000000000000000eee0eeee000e0000000000000000000000000000000
+-- 051:000000000000eeeeeeee00000000000000000000000000000000000000000000
+-- 052:00000000eeee0000000000000000000000000000000000000000000000000000
+-- 065:00000e0000000e0000000e0000000e0000000e0000000e0000000e0000000e00
+-- 081:00000e0000000e0000000e0000000e0000000e0000000e0000000e0000000e00
+-- 097:00000e0000000e0000000e0000000e0000000e00000000000000000000000000
+-- </TILES2>
+
 -- <SPRITES>
 -- 112:00000000000000000000000000000000000000000e0000e00e0000e00e0000e0
 -- 113:0000000000000000000000000000000000000000000000000e0000e00e0000e0
@@ -4445,4 +4503,8 @@ end
 -- 000:1a1c2c5d275db13e53ef7d57ffcd75a7f07038b76425717929366f3b5dc941a6f673eff7f4f4f494b0c2566c86333c57
 -- 001:1a1c2c5d275db13e53ef7d57ffcd75a7f07038b76425717929366f3b5dc941a6f673eff7f4f4f494b0c2566c86333c57
 -- </PALETTE1>
+
+-- <PALETTE2>
+-- 000:1a1c2c5d275db13e53ef7d57ffcd75a7f07038b76425717929366f3b5dc941a6f673eff7f4f4f494b0c2566c86333c57
+-- </PALETTE2>
 
